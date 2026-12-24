@@ -273,7 +273,8 @@ func (t Theme) text(m brand.Mood, pictures map[string]picture) string {
 	if t.Picture {
 		icon, space, plain, selected = entryWidth, 0, behind(ground), m.Hover
 	}
-	p("+ boot_menu {\n  left = 50%%-%d\n  top = %d%%%+d\n  width = %d\n  height = %d%%-%d", width/2, base, top, width, 100-base, top+52)
+	// GRUB keeps 2 pixels free for the scroll bar, even when there is none. The rows end where the line ends.
+	p("+ boot_menu {\n  left = 50%%-%d\n  top = %d%%%+d\n  width = %d\n  height = %d%%-%d", width/2, base, top, width+2, 100-base, top+52)
 	p("  item_font = %q\n  item_color = %q\n  selected_item_color = %q", TextFont, plain.Hex(), selected.Hex())
 	p("  icon_width = %d\n  icon_height = %d\n  item_icon_space = %d", icon, row-2*corner, space)
 	p("  item_height = %d\n  item_padding = 0\n  item_spacing = %d\n  item_pixmap_style = \"plain_*.png\"\n  selected_item_pixmap_style = \"row_*.png\"", row-2*corner, gap+2*corner)
