@@ -64,6 +64,8 @@ var Themes = []Theme{
 	{Name: "choose-tr", Title: "choose-tr", Keys: "keys-tr"},
 	{Name: "failed-en", Title: "failed-en", Note: "failed-note-en", Keys: "keys-en", Broken: true},
 	{Name: "failed-tr", Title: "failed-tr", Note: "failed-note-tr", Keys: "keys-tr", Broken: true},
+	{Name: "alone-en", Title: "failed-en", Keys: "keys-en", Broken: true}, // the same without an older version
+	{Name: "alone-tr", Title: "failed-tr", Keys: "keys-tr", Broken: true},
 }
 
 type picture struct {
