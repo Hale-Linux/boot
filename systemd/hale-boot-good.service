@@ -8,7 +8,8 @@ ConditionKernelCommandLine=!rd.live.image
 RequiresMountsFor=/boot /var/lib/hale
 
 [Service]
-Type=exec
+# Nothing that comes after waits until this runs.
+Type=simple
 ExecStart=/usr/libexec/hale/hale-boot-menu good
 # When the computer is switched off it asks a last time, and what it is writing gets written.
 KillMode=mixed
