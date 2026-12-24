@@ -110,6 +110,40 @@ func TestTextsFit(t *testing.T) {
 	}
 }
 
+// systemd asks in English, and in these words (systemd-cryptsetup and libsystemd-shared 262). Whoever types the
+// PIN of the disk into a security key locks that key after a few times.
+func TestQuestionsOfSystemd(t *testing.T) {
+	_, kinds, _ := strings.Cut(script, "fun Kind (prompt)")
+	kinds, _, _ = strings.Cut(kinds, "\n}")
+	rules := regexp.MustCompile(`if \((.+)\) return "([a-z-]+)";`).FindAllStringSubmatch(kinds, -1)
+	kind := func(question string) string {
+		for _, rule := range rules {
+			for _, has := range regexp.MustCompile(`Has \(prompt, "([^"]+)"\)`).FindAllStringSubmatch(rule[1], -1) {
+				if strings.Contains(question, has[1]) {
+					return rule[2]
+				}
+			}
+		}
+		return ""
+	}
+	for question, want := range map[string]string{
+		"Please enter passphrase for disk root (luks-1):":                           "password",
+		"Please enter recovery key for disk root (luks-1):":                         "recovery-key",
+		"Please enter passphrase or recovery key for disk root (luks-1):":           "password-or-key",
+		"Please enter passphrase for disk root (luks-1) (verification):":            "password",
+		"Please enter TPM2 PIN:":                                                    "pin",
+		"Please enter LUKS2 token PIN:":                                             "key-pin",
+		"Please enter security token PIN:":                                          "key-pin",
+		"Please enter security token PIN (remaining attempts before lock-out: 3):":  "key-pin",
+		"Please enter PIN for security token 'x' in order to unlock disk (try #2):": "key-pin",
+		"What is your name?":                                                        "",
+	} {
+		if got := kind(question); got != want {
+			t.Errorf("%q asks for %q, the screen says %q", question, want, got)
+		}
+	}
+}
+
 // All of it is loaded into memory before the disk is there.
 func TestThemeIsSmall(t *testing.T) {
 	sum := 0

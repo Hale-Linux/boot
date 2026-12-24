@@ -336,8 +336,9 @@ Plymouth.SetRefreshFunction (Refresh);
 
 fun Kind (prompt)           # systemd asks in English; these are its questions
 {
+  if (Has (prompt, "passphrase or recovery key")) return "password-or-key";
   if (Has (prompt, "recovery key")) return "recovery-key";
-  if (Has (prompt, "security token PIN") || Has (prompt, "LUKS2 token PIN") || Has (prompt, "FIDO")) return "key-pin";
+  if (Has (prompt, "security token") || Has (prompt, "LUKS2 token PIN") || Has (prompt, "FIDO")) return "key-pin";
   if (Has (prompt, "PIN")) return "pin";
   if (Has (prompt, "assphrase") || Has (prompt, "assword") || Has (prompt, "disk")) return "password";
   return "";

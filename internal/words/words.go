@@ -49,6 +49,7 @@ var Splash = []Text{
 	{"touch-key", State, "Touch your security key", "Güvenlik anahtarına dokun"},
 
 	{"password", Label, "Disk password", "Disk parolası"},
+	{"password-or-key", Label, "Disk password or recovery key", "Disk parolası ya da kurtarma anahtarı"},
 	{"recovery-key", Label, "Recovery key", "Kurtarma anahtarı"},
 	{"pin", Label, "Disk PIN", "Disk PIN’i"},
 	{"key-pin", Label, "PIN of your security key", "Güvenlik anahtarının PIN’i"},
