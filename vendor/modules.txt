@@ -1,0 +1,8 @@
+# github.com/Hale-Linux/brand v0.0.0 => ../brand
+## explicit; go 1.27
+github.com/Hale-Linux/brand
+github.com/Hale-Linux/brand/draw
+github.com/Hale-Linux/brand/ring
+github.com/Hale-Linux/brand/sky
+github.com/Hale-Linux/brand/typeset
+# github.com/Hale-Linux/brand => ../brand
