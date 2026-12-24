@@ -12,6 +12,7 @@ English; they are pictures, because neither fonts nor languages are there so ear
 
     make build                  draws both themes into build/
     make check                  formatting, lint, tests
+    make starts TREE=…          starts emulated computers and looks at the boot menu, see the Makefile
     make install DESTDIR=…      copies
     make fonts MONO=…           GRUB's fonts, kept in the repository (needs grub-mkfont)
 
@@ -72,4 +73,23 @@ itself when there are other systems, and when the last start did not reach the l
 is broken then, and the older version is one key away. `hale-boot-good.timer` notes a good start ten
 seconds after the login screen has appeared and keeps look and language in `/boot` up to date.
 
-For a system that has just been installed: `hale-boot-menu prepare TARGET/boot/grub2 tr_TR.UTF-8`.
+### What is in /boot
+
+bootupd writes `/boot/grub2/grub.cfg` once, during the installation, and never again. `grub/05_hale.cfg`
+and `grub/30_uefi-firmware.cfg` go in there, so they only hold what never has to change: they read
+`/boot/grub2/hale.cfg`, and when that is missing or damaged, the computer starts without a menu.
+Everything else is in `grub/hale.cfg`. It is one single statement, because GRUB runs a statement as a
+whole or not at all.
+
+ostree calls the versions "Hale 0.1 (ostree:0)" and "(ostree:1)". The menu shows copies of its entries
+with other titles, "Hale 0.1 · 24 Aralık" and "Önceki sürüm · 23 Aralık", from `/boot/grub2/hale/entries`.
+ostree remains the only one that writes to `/boot/loader/entries`. The copies count only while all of them
+are as old, to the second, as its own files; otherwise its own titles are shown. The start without a
+menu never uses the copies.
+
+    hale-boot-menu prepare DIR LANGUAGE     look, hale.cfg, language and titles
+    hale-boot-menu titles                   only the titles, after an update has been put in place
+    hale-boot-menu good                     notes a good start, then does the same as prepare
+
+Files that are up to date already are not written. For a system that has just been installed, run this in
+the new system once ostree has written its entries: `hale-boot-menu prepare /boot/grub2 tr_TR.UTF-8`.
