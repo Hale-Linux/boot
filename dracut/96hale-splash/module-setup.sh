@@ -11,6 +11,7 @@ depends() {
 }
 
 install() {
+    inst_multiple cp
     inst_simple /usr/libexec/hale/hale-splash
     inst_simple /usr/lib/systemd/system/plymouth-start.service.d/50-hale.conf
 

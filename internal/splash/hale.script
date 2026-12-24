@@ -6,6 +6,7 @@ Plymouth.SetRefreshRate (frames);
 mode = Plymouth.GetMode ();
 now = 0;            # seconds since this script started
 lang = "";          # told by hale-splash; the texts wait a moment for it
+if (Image ("../../../../../run/plymouth/hale-tr.png")) lang = "tr";     # it did so before, see there
 keys = "";          # the keyboard layout, told by hale-splash
 
 home = "start";     # the scene everything goes back to: start, or stop when the computer goes off
@@ -170,6 +171,7 @@ Layout ();
 
 fun Wanted ()               # how far the ring should be closed
 {
+  if (state == "battery") return open_pairs / pairs;
   if (scene == "stop") {    # it opens: first as wide as the waiting ring, then slowly further
     if (now < 0.8) return 1 - (1 - open_pairs / pairs) * now / 0.8;
     return open_pairs / pairs * (1 - (now - 0.8) / (now + 24));
@@ -229,6 +231,7 @@ fun DrawTitle ()
   if (scene == "field") key = "";
   if (key == "preparing" || key == "updating" || key == "firmware") second = "updating-note";
   if (key == "preparing") second = "preparing-note";
+  if (key == "battery") second = "battery-note";
   Text (title, key);
   Text (note, second);
 
@@ -340,6 +343,7 @@ fun Kind (prompt)           # systemd asks in English; these are its questions
 
 fun Ask (prompt, count)
 {
+  if (state == "battery") return;     # no time for a password
   if (scene != "field" || field_sent >= 0) {
     field_wrong = scene == "field" && field_sent >= 0 && field_prompt == prompt;
     if (scene != "field") dots_seen = 0;
@@ -415,6 +419,8 @@ fun Order (text)            # from hale-splash: "hale:NAME=VALUE"
 Plymouth.SetDisplayMessageFunction (fun (text)
 {
   if (Starts (text, "hale:")) { Order (text); return; }
+  if (Has (text, "Battery level critically low")) { state = "battery"; return; }
+  if (Has (text, "power restored")) return;     # the script began anew, so there is nothing to take back
   if (Has (text, "security token to unlock") || Has (text, "presence on security token")) { state = "touch-key"; return; }
   Free (text);
 });

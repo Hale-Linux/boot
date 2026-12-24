@@ -46,9 +46,20 @@ language() {
         argument locale.LANG || setting /etc/locale.conf LANG || return 0
     fi
     case $value in
-        tr*) tell lang=tr ;;
-        *) tell lang=en ;;
+        tr*) said=tr ;;
+        *) said=en ;;
     esac
+    tell "lang=$said"
+    remember $said
+}
+
+# The boot screen begins anew when the computer turns to something else, as with an empty battery, and has
+# forgotten the language then. All it can read is pictures, so that of a dot tells it.
+remember() {
+    mark=$root/run/plymouth/hale-tr.png
+    if [ "$1" = tr ]; then cp "$root/usr/share/plymouth/themes/hale/m/dot.png" "$mark" 2>/dev/null
+    elif [ -e "$mark" ]; then : > "$mark"; fi
+    return 0
 }
 
 # Plymouth reads the keys with the layout of the desktop from vconsole.conf, or as English ones. With

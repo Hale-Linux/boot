@@ -44,6 +44,8 @@ var Splash = []Text{
 	{"firmware", State, "Updating the firmware", "Aygıt yazılımı güncelleniyor"},
 	{"resetting", State, "Returning to factory settings", "Fabrika ayarlarına dönülüyor"},
 	{"failed", State, "Something went wrong", "Bir sorun çıktı"},
+	{"battery", State, "The battery is almost empty", "Pil bitmek üzere"},
+	{"battery-note", Note, "Connect the charger, or the computer goes off in 10 seconds", "Şarj aletini tak, yoksa bilgisayar 10 saniye içinde kapanır"},
 	{"touch-key", State, "Touch your security key", "Güvenlik anahtarına dokun"},
 
 	{"password", Label, "Disk password", "Disk parolası"},

@@ -109,6 +109,23 @@ func TestLanguageOfTheSystem(t *testing.T) {
 	}
 }
 
+// The boot screen forgets the language when it begins anew, and can read only pictures.
+func TestLanguageIsLeftForTheNextTime(t *testing.T) {
+	const dot, mark = "usr/share/plymouth/themes/hale/m/dot.png", "run/plymouth/hale-tr.png"
+	script, err := os.ReadFile("../internal/splash/hale.script")
+	if err != nil || !strings.Contains(string(script), `Image ("`+strings.Repeat("../", 5)+mark+`")`) {
+		t.Error("the script looks somewhere else")
+	}
+	s := pretend(t, map[string]string{"proc/cmdline": "\n", "etc/locale.conf": "LANG=tr_TR.UTF-8\n", dot: "picture", "run/plymouth/pid": ""})
+	if code := s.run("hale-splash", "language"); code != 0 || s.read(mark) != "picture" {
+		t.Errorf("Turkish: %q (exit %d)", s.read(mark), code)
+	}
+	s.write("etc/locale.conf", "LANG=en_US.UTF-8\n", 0o644)
+	if code := s.run("hale-splash", "language"); code != 0 || s.read(mark) != "" {
+		t.Errorf("English: %q (exit %d)", s.read(mark), code)
+	}
+}
+
 func TestStateAndProgress(t *testing.T) {
 	s := pretend(t, map[string]string{"proc/cmdline": "\n", "etc/locale.conf": "LANG=tr_TR.UTF-8\n"})
 	for _, c := range []struct {
