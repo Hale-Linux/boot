@@ -119,7 +119,7 @@ func steps(t *testing.T, text string) (out []step, open []int) {
 // its own and loads no others with Secure Boot; without UEFI they are modules on the disk. GRUB takes a
 // command that it does not have for true, so "if" would go the wrong way without a sound.
 var commands = map[string]string{
-	"[": "", "export": "", "insmod": "", "loadfont": "", "menuentry": "", "configfile": "", "save_env": "",
+	"[": "", "export": "", "insmod": "", "loadfont": "", "menuentry": "", "normal": "", "save_env": "",
 	"set": "", "sleep": "", "source": "", "terminal_output": "", "unset": "",
 	"fwsetup": "efi", "keystatus": "pc",
 }
