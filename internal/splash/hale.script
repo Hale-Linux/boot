@@ -1,0 +1,449 @@
+
+# ------------------------------------------------------------------ what is known
+
+frames = 30;
+Plymouth.SetRefreshRate (frames);
+mode = Plymouth.GetMode ();
+now = 0;            # seconds since this script started
+lang = "";          # told by hale-splash; the texts wait a moment for it
+keys = "";          # the keyboard layout, told by hale-splash
+
+home = "start";     # the scene everything goes back to: start, or stop when the computer goes off
+state = "";         # name of the text under the ring
+share = -1;         # 0 to 100 when the running work tells how far it is
+given = 0;          # Plymouth's own guess of the progress, 0 to 1
+mounted = 0;        # when the real system was reached
+waited = 0;         # seconds spent waiting for a person
+reached = 0;        # how far the ring was closed at least, 0 to 1
+
+field_open = 0;     # a prompt is on the screen
+field_kind = "";    # name of the text above the dots
+field_prompt = "";  # what the program asked
+field_dots = 0;
+field_sent = -1;    # when Enter was pressed, -1 while typing
+field_wrong = 0;
+free_label = 0;     # a picture of a prompt nobody knew before
+
+if (mode == "shutdown" || mode == "reboot") home = "stop";
+scene = home;       # start, field, work or stop
+if (mode == "updates" || mode == "system-upgrade") { scene = "work"; state = "updating"; }
+if (mode == "firmware-upgrade") { scene = "work"; state = "firmware"; }
+if (mode == "system-reset") { scene = "work"; state = "resetting"; }
+
+# ------------------------------------------------------------------ movement
+
+# A slide is a number on its way from one value to another; it slows down as it arrives.
+fun Slide (value)
+{
+  local.s;
+  s.from = value; s.to = value; s.start = -10; s.time = slow;
+  return s;
+}
+
+fun SlideAt (s)
+{
+  local.t = Math.Clamp ((now - s.start) / s.time, 0, 1);
+  t = 1 - t;
+  return s.to + (s.from - s.to) * t * t * t;
+}
+
+fun SlideTo (s, value, time)
+{
+  if (s.to == value) return;
+  s.from = SlideAt (s);
+  s.to = value;
+  s.start = now;
+  s.time = time;
+}
+
+fun Starts (text, start)    # does the text begin with this?
+{
+  text = String (text);
+  return text.SubString (0, String (start).Length ()) == start;
+}
+
+fun Has (text, part)        # is this somewhere in the text?
+{
+  text = String (text);
+  local.length = String (part).Length ();
+  local.last = text.Length () - length;
+  local.i;
+  for (i = 0; i <= last; i++) if (text.SubString (i, i + length) == part) return 1;
+  return 0;
+}
+
+fun Number (text)           # reads "42"; -1 if it is no number
+{
+  text = String (text);
+  local.value = 0;
+  local.i;
+  local.d;
+  if (text.Length () == 0 || text.Length () > 3) return -1;
+  for (i = 0; i < text.Length (); i++) {
+    local.found = 0;
+    for (d = 0; d < 10; d++) if (text.CharAt (i) == "" + d) { value = value * 10 + d; found = 1; }
+    if (!found) return -1;
+  }
+  return value;
+}
+
+# ------------------------------------------------------------------ pictures on the screen
+
+fun Picture (name, z)
+{
+  local.s = Sprite ();
+  s.name = "";
+  s.width = 0;
+  s.shown = Slide (0);
+  s.SetZ (z);
+  s.SetOpacity (0);
+  if (name) Show (s, name);
+  return s;
+}
+
+fun Show (s, name)          # puts another picture into a sprite
+{
+  if (s.name == name) return;
+  s.name = name;
+  if (name == "") return;
+  local.image = Image (dir + "/" + name + ".png");
+  if (!image) return;
+  s.SetImage (image);
+  s.width = image.GetWidth ();
+}
+
+fun Put (s, x, y, opacity)
+{
+  s.SetX (Math.Int (x + 0.5));
+  s.SetY (Math.Int (y + 0.5));
+  s.SetOpacity (opacity * dawn);
+}
+
+fun Text (s, key)           # the same for a text; "" lets it fade
+{
+  if (key == "" || lang == "") { SlideTo (s.shown, 0, quick); return; }
+  if (s.name != lang + "-" + key && SlideAt (s.shown) > 0.02) { SlideTo (s.shown, 0, quick); return; }
+  Show (s, lang + "-" + key);
+  SlideTo (s.shown, 1, normal);
+}
+
+glow = Picture ("glow", 1);
+line = Picture ("line", 2);
+bar = Picture ("field", 2);
+track = Picture ("track", 3);
+heavy = Picture ("", 5);
+heavy_image = Image (dir + "/heavy.png");
+broken = Picture ("broken", 5);
+for (i = 0; i < 2 * pairs; i++) piece[i] = Picture ("ring" + i, 4);
+
+title = Picture ("", 6);
+note = Picture ("", 6);
+for (i = 0; i < 4; i++) percent[i] = Picture ("", 6);
+percent_width = 0;
+
+label = Picture ("", 6);
+hint = Picture ("", 6);
+side = Picture ("", 6);
+caret = Picture ("caret", 6);
+dots = Math.Int ((field_width - ring - 40 * f) / (17 * f));
+for (i = 0; i < dots; i++) dot[i] = Picture ("dot", 6);
+free = Picture ("", 6);
+
+dawn = 0;                   # everything appears softly
+closed = 0;                 # how much of the ring is there, 0 to 1
+if (home == "stop") closed = 1;
+aside = Slide (0);          # 0: the ring is in the middle, 1: at the left end of the field
+breaking = Slide (0);
+working = Slide (0);
+
+fun Layout ()
+{
+  global.width = Window.GetWidth ();
+  global.height = Window.GetHeight ();
+  global.ground = Math.Int (height * 0.47) + Math.Int (ring / 2) + 1;   # upper edge of the line
+  global.middle = Math.Int (width / 2);
+  global.field_left = Math.Int ((width - field_width) / 2);
+}
+Layout ();
+
+# ------------------------------------------------------------------ the ring
+
+fun Wanted ()               # how far the ring should be closed
+{
+  if (scene == "stop") {    # it opens: first as wide as the waiting ring, then slowly further
+    if (now < 0.8) return 1 - (1 - open_pairs / pairs) * now / 0.8;
+    return open_pairs / pairs * (1 - (now - 0.8) / (now + 24));
+  }
+  if (scene == "field") {
+    if (field_sent >= 0) return 1;
+    return open_pairs / pairs;
+  }
+  if (share >= 0) return Math.Max (0.03, share / 100);
+  if (scene == "work") return 1;
+  local.t = now - waited;
+  local.p = Math.Max (t / (t + 6), given);
+  if (mounted) p = Math.Max (p, 0.5 + 0.45 * (now - mounted) / (now - mounted + 3));
+  return Math.Min (reached + (1 - reached) * p, 0.97);
+}
+
+fun DrawRing ()
+{
+  local.want = Wanted ();
+  closed += (want - closed) * Math.Min (1, 5 / frames);
+  if (Math.Abs (want - closed) < 0.002) closed = want;
+
+  local.a = SlideAt (aside);
+  local.left = middle - Math.Int (box / 2);
+  left = left + (field_left + 4 * f - (box - ring) / 2 - left) * a;
+  left = Math.Int (left + 0.5);
+  local.top = ground - (box - ring) / 2 - ring;
+  local.gone = SlideAt (breaking);
+  local.i;
+  for (i = 0; i < pairs; i++) {
+    local.o = Math.Clamp (closed * pairs - i, 0, 1) * (1 - gone);
+    Put (piece[2 * i], left + at_x[2 * i], top + at_y[2 * i], o);
+    Put (piece[2 * i + 1], left + at_x[2 * i + 1], top + at_y[2 * i + 1], o);
+  }
+  Put (track, left, top, 1 - gone);
+  Put (broken, left, top, gone);
+  Put (glow, left + box / 2 - glow.width / 2, top + box / 2 - glow.width / 2, (0.35 + 0.65 * closed) * (1 - 0.6 * a) * (1 - gone));
+
+  local.w = SlideAt (working) * (1 - gone);
+  if (w > 0.01) heavy.SetImage (heavy_image.Rotate (now / turn * 2 * Math.Pi));
+  Put (heavy, left, top, w);
+
+  Put (line, middle - line_width / 2, ground, 1 - a);
+  Put (bar, field_left, ground, a);
+}
+
+# ------------------------------------------------------------------ the texts
+
+fun DrawTitle ()
+{
+  local.key = state;
+  local.second = "";
+  if (scene == "start") {
+    if (key == "" && now - waited > 3 && (!mounted || now - mounted > 1.5)) key = "starting";
+  }
+  if (key == "" && scene == "stop") { key = "stopping"; if (mode == "reboot") key = "restarting"; }
+  if (scene == "field") key = "";
+  if (key == "preparing" || key == "updating" || key == "firmware") second = "updating-note";
+  if (key == "preparing") second = "preparing-note";
+  Text (title, key);
+  Text (note, second);
+
+  local.o = SlideAt (title.shown);
+  local.gap = 0;
+  if (share >= 0 && percent_width) gap = percent_width + 8 * f;
+  local.x = middle - (title.width + gap) / 2;
+  local.y = ground + 28 * f;
+  Put (title, x, y, o);
+  x += title.width + 8 * f;
+  local.i;
+  for (i = 0; i < 4; i++) {
+    if (gap && percent[i].name) { Put (percent[i], x, y, o); x += percent[i].width - 2; }
+    else percent[i].SetOpacity (0);
+  }
+  Put (note, middle - note.width / 2, y + 27 * f, SlideAt (note.shown));
+  Put (free, middle - free.width / 2, y + 60 * f, SlideAt (free.shown));
+}
+
+fun SetPercent (value)      # builds "42%" or "%42" from pictures of digits
+{
+  share = Math.Clamp (Math.Int (value), 0, 100);
+  local.word = "";
+  if (share == 100) word = "100";
+  else { if (share > 9) word = "" + Math.Int (share / 10); word = word + (share % 10); }
+  word = String (word);
+  local.at = 0;
+  local.i;
+  percent_width = 0;
+  if (lang == "tr") { Show (percent[0], "percent"); at = 1; }
+  for (i = 0; i < word.Length (); i++) { Show (percent[at], "digit" + word.CharAt (i)); at++; }
+  if (lang != "tr") { Show (percent[at], "percent"); at++; }
+  for (i = at; i < 4; i++) percent[i].name = "";
+  for (i = 0; i < at; i++) percent_width += percent[i].width - 2;
+}
+
+fun DrawField ()
+{
+  local.a = 0;
+  local.on = scene == "field";
+  if (on) a = SlideAt (aside);
+  local.x = field_left + ring + 26 * f;
+  local.sent = field_sent >= 0;
+
+  if (on && !free_label) Text (label, field_kind); else Text (label, "");
+  Put (label, x, ground - 86 * f, SlideAt (label.shown));
+
+  local.key = "";
+  if (on) key = "enter";
+  if (on && field_dots == 0 && field_wrong) key = "wrong";
+  if (on && !sent && key != "wrong" && mode == "boot" && Plymouth.GetCapslockState ()) key = "caps";
+  if (sent) key = "opening";
+  Text (hint, key);
+  Put (hint, x, ground + 16 * f, SlideAt (hint.shown));
+
+  if (on && keys) { Show (side, "keys-" + keys); SlideTo (side.shown, 1, normal); } else SlideTo (side.shown, 0, quick);
+  Put (side, field_left + field_width - side.width - 6 * f, ground + 16 * f, SlideAt (side.shown) * 0.9);
+
+  local.y = ground - 32 * f;
+  local.i;
+  local.count = Math.Min (field_dots, dots);
+  for (i = 0; i < dots; i++) {
+    local.o = 0;
+    if (i < count) { o = a; if (sent) o = a * 0.45; }
+    Put (dot[i], x + i * 17 * f, y, o);
+  }
+  local.c = a;
+  if (sent) c = 0;
+  Put (caret, x + count * 17 * f, y - 8 * f, c);
+}
+
+# ------------------------------------------------------------------ every frame
+
+fun Refresh ()
+{
+  now += 1 / frames;
+  if (dawn < 1) dawn = Math.Min (1, dawn + 1 / frames / slow);
+  if (home == "stop") dawn = 1;
+  if (lang == "" && (now > 12 || (now > 1 && scene != "start"))) lang = "en";
+
+  if (scene == "field") {
+    waited += 1 / frames;
+    if (field_sent >= 0 && now - field_sent > 8) Leave ();
+  }
+  local.busy = scene == "field" && field_sent >= 0;
+  if (scene == "work" && share < 0) busy = 1;
+  SlideTo (working, busy, normal);
+  local.b = scene == "field" && field_wrong && field_dots == 0 && field_sent < 0;
+  SlideTo (breaking, b, normal);
+  SlideTo (aside, scene == "field", slow);
+
+  DrawRing ();
+  DrawTitle ();
+  DrawField ();
+}
+Plymouth.SetRefreshFunction (Refresh);
+
+# ------------------------------------------------------------------ a person has to type something
+
+fun Kind (prompt)           # systemd asks in English; these are its questions
+{
+  if (Has (prompt, "recovery key")) return "recovery-key";
+  if (Has (prompt, "security token PIN") || Has (prompt, "LUKS2 token PIN") || Has (prompt, "FIDO")) return "key-pin";
+  if (Has (prompt, "PIN")) return "pin";
+  if (Has (prompt, "assphrase") || Has (prompt, "assword") || Has (prompt, "disk")) return "password";
+  return "";
+}
+
+fun Ask (prompt, count)
+{
+  if (scene != "field" || field_sent >= 0) {
+    field_wrong = scene == "field" && field_sent >= 0 && field_prompt == prompt;
+    if (scene != "field") dots_seen = 0;
+    scene = "field";
+    field_sent = -1;
+    field_prompt = prompt;
+    field_kind = Kind (prompt);
+    free_label = 0;
+    if (field_kind == "") { field_kind = "answer"; Free (prompt); }
+  }
+  if (count > 0) field_wrong = 0;
+  field_dots = count;
+}
+
+fun Leave ()                # back to the middle; the ring goes on from where it was open
+{
+  if (field_sent >= 0) reached = open_pairs / pairs;
+  scene = home;
+  field_sent = -1;
+  field_dots = 0;
+  field_wrong = 0;
+  SlideTo (free.shown, 0, quick);
+}
+
+Plymouth.SetDisplayPasswordFunction (Ask);
+Plymouth.SetDisplayQuestionFunction (fun (prompt, entry) { Ask (prompt, String (entry).Length ()); });
+
+Plymouth.SetDisplayNormalFunction (fun ()
+{
+  if (scene != "field" || field_sent >= 0) return;
+  if (field_dots > 0) field_sent = now;
+  else Leave ();
+});
+
+# ------------------------------------------------------------------ what the system tells
+
+fun Free (text)             # words nobody drew before; needs Plymouth's label plugin
+{
+  local.image = Image.Text (text, words_red, words_green, words_blue, 1, "Inter " + Math.Int (11 * f), "center");
+  if (!image || image.GetWidth () < 2) return;
+  free.SetImage (image);
+  free.width = image.GetWidth ();
+  free.name = text;
+  SlideTo (free.shown, 1, normal);
+}
+
+fun Order (text)            # from hale-splash: "hale:NAME=VALUE"
+{
+  text = String (text);
+  local.i;
+  local.name = "";
+  local.value = "";
+  for (i = 5; i < text.Length (); i++) if (text.CharAt (i) == "=" && name == "") {
+    name = text.SubString (5, i);
+    value = text.SubString (i + 1, text.Length ());
+  }
+  if (name == "lang" && (value == "tr" || value == "en")) lang = value;
+  if (name == "keys" && Has (known_keys, " " + value + " ")) keys = value;
+  if (name == "progress") {
+    value = Number (value);
+    if (value < 0) share = -1; else SetPercent (value);
+  }
+  if (name == "state") {
+    share = -1;
+    if (value == "start") { state = ""; if (scene == "work") scene = home; }
+    if (value == "preparing" || value == "updating" || value == "firmware" || value == "resetting") {
+      state = value;
+      if (scene != "field") scene = "work";
+    }
+  }
+}
+
+Plymouth.SetDisplayMessageFunction (fun (text)
+{
+  if (Starts (text, "hale:")) { Order (text); return; }
+  if (Has (text, "security token to unlock") || Has (text, "presence on security token")) { state = "touch-key"; return; }
+  Free (text);
+});
+Plymouth.SetHideMessageFunction (fun (text)
+{
+  if (state == "touch-key") state = "";
+  if (free.name == text) SlideTo (free.shown, 0, quick);
+});
+
+Plymouth.SetUpdateStatusFunction (fun (text)    # names of units as they start
+{
+  if (scene == "field" && field_sent >= 0) Leave ();    # something else starts, so the disk is open
+});
+
+Plymouth.SetSystemUpdateFunction (fun (value) { SetPercent (value); });
+Plymouth.SetBootProgressFunction (fun (time, value) { given = value; });
+Plymouth.SetRootMountedFunction (fun ()
+{
+  if (scene == "field") Leave ();
+  if (!mounted) mounted = now;
+});
+Plymouth.SetDisplayHotplugFunction (Layout);
+
+# The last picture stays until the login screen takes over: a closed ring.
+Plymouth.SetQuitFunction (fun ()
+{
+  if (mode != "boot") return;
+  if (scene == "field") { scene = home; aside = Slide (0); breaking = Slide (0); DrawField (); }
+  closed = 1;
+  share = 100;
+  working = Slide (0);
+  DrawRing ();
+});
