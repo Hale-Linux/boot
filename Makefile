@@ -38,7 +38,7 @@ install:
 	install -D -m 755 -t $(usr)/lib/dracut/modules.d/96hale-splash dracut/96hale-splash/module-setup.sh
 	install -D -m 644 -t $(usr)/lib/bootupd/grub2-static/configs.d grub/05_hale.cfg grub/30_uefi-firmware.cfg
 	install -D -m 644 -t $(usr)/share/grub grub/hale.cfg
-	install -D -m 644 -t $(units) systemd/*.service systemd/*.timer
+	install -D -m 644 -t $(units) systemd/*.service
 	for u in start poweroff reboot halt kexec; do \
 	  install -D -m 644 systemd/50-hale.conf $(units)/plymouth-$$u.service.d/50-hale.conf; done
 	install -D -m 644 systemd/50-hale-quit.conf $(units)/plymouth-quit.service.d/50-hale.conf
@@ -48,7 +48,7 @@ install:
 	install -D -m 644 systemd/50-hale-getty.conf $(units)/serial-getty@.service.d/50-hale.conf
 	install -d $(units)/sysinit.target.wants $(units)/graphical.target.wants $(units)/ostree-finalize-staged.service.wants
 	ln -sf ../hale-splash.service ../hale-splash-first.service $(units)/sysinit.target.wants/
-	ln -sf ../hale-boot-good.timer $(units)/graphical.target.wants/
+	ln -sf ../hale-boot-good.service $(units)/graphical.target.wants/
 	ln -sf ../hale-splash-update.service $(units)/ostree-finalize-staged.service.wants/
 
 clean:

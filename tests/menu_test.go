@@ -118,19 +118,18 @@ func TestNoRoomForTheLooks(t *testing.T) {
 	}
 }
 
-func TestStartThatWasNotGood(t *testing.T) {
+func TestAnotherBootLoader(t *testing.T) {
 	s := pretend(t, menuFiles())
-	s.write("restarts", "2\n", 0o644)
-	s.write("boot/grub2/grub.cfg", "", 0o644)
-	if code := s.run("hale-boot-menu", "good"); code != 0 || s.read("boot/grub2/grubenv") != "" {
-		t.Errorf("exit %d, GRUB is told %q", code, s.read("boot/grub2/grubenv"))
-	}
-	// Another boot loader.
-	s = pretend(t, menuFiles())
 	for _, command := range []string{"good", "titles"} {
 		if code := s.run("hale-boot-menu", command); code != 0 {
 			t.Errorf("%s without GRUB: exit %d", command, code)
 		}
+	}
+	if left, _ := filepath.Glob(s.root + "/boot/*"); len(left) > 0 {
+		t.Errorf("written without GRUB: %q", left)
+	}
+	if _, err := os.Stat(s.root + "/var/lib/hale/boot/started"); err != nil {
+		t.Error("the first start was not written down")
 	}
 }
 

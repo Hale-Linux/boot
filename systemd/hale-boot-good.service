@@ -1,12 +1,18 @@
+# The boot menu comes by itself unless the last start is known to have gone well. This finds out: it waits for the
+# login screen or for a person, and ends as soon as it knows.
 [Unit]
 Description=Remember that this start went well and keep the boot menu up to date
+# From the moment on in which the login screen may come. When the computer is switched off, this ends before those do.
+After=display-manager.service systemd-logind.service
 ConditionKernelCommandLine=!rd.live.image
 RequiresMountsFor=/boot /var/lib/hale
 
 [Service]
-Type=oneshot
-ExecCondition=/usr/bin/systemctl is-active --quiet display-manager.service
+Type=exec
 ExecStart=/usr/libexec/hale/hale-boot-menu good
+# When the computer is switched off it asks a last time, and what it is writing gets written.
+KillMode=mixed
+TimeoutStopSec=20s
 PrivateMounts=yes
 PrivateNetwork=yes
 PrivateTmp=yes

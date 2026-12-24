@@ -3,7 +3,8 @@
 # in /boot/grub2: hale.cfg, which decides whether there is a menu, the looks, the language, and the
 # versions of the system under names people know.
 #
-#   hale-boot-menu good                    this start went well: the next one shows no menu
+#   hale-boot-menu good                    waits until this start is known to have gone well: the next one
+#                                          shows no menu; and does what prepare does
 #   hale-boot-menu titles                  the names of the versions alone, when ostree has changed them
 #   hale-boot-menu prepare DIR LANGUAGE    all but the last start, for a system that is being
 #                                          installed; DIR is its /boot/grub2
@@ -124,6 +125,57 @@ day() {         # SECONDS LANGUAGE
 
 pick() { shift "$1"; echo "$1"; }
 
+# The session of a person at the screen of this computer. One that is closing is only what somebody has left
+# behind. A login in text does not count: it is all that is left when the screen stays black.
+person() {
+    for id in $(loginctl show-seat seat0 --property=Sessions --value 2>/dev/null); do
+        about=$(loginctl show-session "$id" --property=Class --property=State --property=Service 2>/dev/null)
+        case " $(echo $about) " in
+            *" State=closing "* | *" Service=login "*) ;;
+            *" Class=user "*) echo "$id"; return ;;
+        esac
+    done
+}
+
+# Whether this start went well. The login screen of Hale says in the journal when it is there and when it has
+# fallen. Where nobody is asked for a password, or another login screen has taken its place, nothing is said:
+# there a person has to stay for a minute.
+went_well() {
+    said=$(journalctl --boot --quiet --output=cat --identifier=hale-greeter 2>/dev/null |
+        sed -n 's/^the login screen \(is shown\|ended\|cannot\|has no picture\).*/\1/p' | tail -n 1)
+    [ "$said" != "is shown" ] || return 0
+    now=$(person)
+    [ "$now" = "$who" ] || there=0
+    who=$now
+    if [ -n "$who" ]; then
+        seen=yes
+        [ "$there" -lt 60 ] || return 0
+    fi
+    # Whoever switches the computer off from the desktop could use it, even for less than a minute. The button of
+    # the computer is no such sign: it, too, is left when the screen stays black.
+    [ -n "$off" ] && [ -n "$seen" ] &&
+        journalctl --boot --quiet --output=cat --identifier=systemd-logind 2>/dev/null |
+        grep -q '^\(poweroff\|reboot\) requested from client'
+}
+
+# Asks once more, and writes the answer down when it is a good one. A note that cannot be written does not stop
+# the rest.
+ask() {
+    [ -z "$good" ] && went_well || return 0
+    good=yes
+    if writable && remember "$root/boot/grub2" boot_success=1 && sync -f "$root/boot/grub2/grubenv"; then
+        echo "This start went well."
+    else
+        bad=1
+    fi
+}
+
+# While the computer sleeps, this does too: it wakes nobody, and that time does not count.
+rest() {        # SECONDS
+    sleep "$1" & wait $! || :
+    waited=$((waited + $1)) there=$((there + $1))
+}
+
 case ${1-} in
     prepare)
         [ $# = 3 ] && [ -d "$2" ] || usage
@@ -135,16 +187,26 @@ case ${1-} in
         titles "$root/boot/grub2" "$(language)" ;;
     good)
         [ $# = 1 ] || usage
-        mkdir -p "$root/var/lib/hale/boot"
-        : > "$root/var/lib/hale/boot/started"
-        # Another boot loader, or a login screen that had to be started again: nothing to praise.
-        [ -d "$root/boot/grub2" ] || exit 0
-        restarts=$(systemctl show --property=NRestarts --value display-manager.service)
-        [ "${restarts:-0}" = 0 ] || exit 0
+        good='' off='' who='' seen='' waited=0 there=0 bad=0
+        [ -d "$root/boot/grub2" ] || good=yes       # another boot loader, which wants to know nothing
+        # The computer is being switched off, maybe seconds after the login screen has come: a last question.
+        trap 'off=yes; ask; [ -n "$good" ] || echo "The next start shows the boot menu."; exit $bad' TERM
+        rest 5; ask
+        rest 5; ask
+        # Until everything is up, the boot loader may be at work in /boot as well.
+        until [ "$waited" -ge 120 ] || systemctl is-active --quiet graphical.target; do rest 10; ask; done
+        # The start is over, and the menu gets its files, however it went: the next start may need them. A full
+        # disk must not keep this one from being noted as good.
+        { mkdir -p "$root/var/lib/hale/boot" && touch "$root/var/lib/hale/boot/started"; } || bad=1
+        [ -d "$root/boot/grub2" ] || exit $bad
         writable
-        # First of all, because it has to be right even when there is no room for the rest.
-        remember "$root/boot/grub2" boot_success=1
-        sync -f "$root/boot/grub2/grubenv"
-        prepare "$root/boot/grub2" "$(language)" ;;
+        "$0" prepare "$root/boot/grub2" "$(language)" || bad=1
+        until [ -n "$good" ]; do
+            if [ -n "$who" ]; then rest $((60 - there))
+            elif [ "$waited" -lt 120 ]; then rest 10
+            else rest 60; fi
+            ask
+        done
+        exit $bad ;;
     *) usage ;;
 esac

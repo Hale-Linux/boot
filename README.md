@@ -69,9 +69,17 @@ the look `medium` that goes for the entries too: they need `--class install`, `s
 
 On the installed system no menu is shown and nothing is drawn. Esc or F8 in the first second opens
 it (on computers without UEFI Shift too; the signed GRUB for UEFI cannot see that key). It comes by
-itself when there are other systems, and when the last start did not reach the login screen: the ring
-is broken then, and the older version is one key away. `hale-boot-good.timer` notes a good start ten
-seconds after the login screen has appeared and keeps look and language in `/boot` up to date.
+itself when there are other systems, and when nobody could use the last start: the ring is broken
+then, and the older version is one key away.
+
+`hale-boot-good.service` notes a good start. A start is good when the login screen of Hale says in the
+journal that it is shown, and has not fallen since: `the login screen is shown`, from `hale-greeter`.
+Where nobody is asked for a password, or the spare login screen has come, nobody sees that one; there a
+person has to be at the computer for a minute, or switch it off from the desktop. A login in text does
+not count. The service begins with the login screen and asks after 5 and 10 seconds, then every 10
+seconds, after two minutes once a minute, and a last time when the computer is switched off. It ends as
+soon as the start is noted. After 10 seconds, once everything is up, it also brings look and language in
+`/boot` up to date, however the start goes on.
 
 ### What is in /boot
 
@@ -89,7 +97,7 @@ menu never uses the copies.
 
     hale-boot-menu prepare DIR LANGUAGE     look, hale.cfg, language and titles
     hale-boot-menu titles                   only the titles, after an update has been put in place
-    hale-boot-menu good                     notes a good start, then does the same as prepare
+    hale-boot-menu good                     waits for a good start, notes it and does the same as prepare
 
 Files that are up to date already are not written. For a system that has just been installed, run this in
 the new system once ostree has written its entries: `hale-boot-menu prepare /boot/grub2 tr_TR.UTF-8`.

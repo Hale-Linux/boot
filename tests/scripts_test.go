@@ -29,7 +29,7 @@ func pretend(t *testing.T, files map[string]string) system {
 	s.write("bin/systemctl", `#!/bin/sh
 case $* in
     show*Job*) cat "$HALE_ROOT/job" 2>/dev/null ;;
-    show*) cat "$HALE_ROOT/restarts" 2>/dev/null || echo 0 ;;
+    "is-active --quiet graphical.target") [ "$(cat "$HALE_ROOT/up")" -le "$(cat "$HALE_ROOT/clock")" ] ;;
     *) echo "systemctl $*" >> "$HALE_ROOT/calls" ;;
 esac
 `, 0o755)
@@ -37,9 +37,11 @@ esac
 case $2 in
     create) echo '# GRUB Environment Block' > "$1" ;;
     list) grep -q '^# GRUB Environment Block' "$1" ;;
-    set) grep -q '^# GRUB Environment Block' "$1" && echo "$3" >> "$1" ;;
+    set) echo "$(cat "$HALE_ROOT/clock") $3" >> "$HALE_ROOT/noted"
+         grep -q '^# GRUB Environment Block' "$1" && echo "$3" >> "$1" ;;
 esac
 `, 0o755)
+	s.time()
 	return s
 }
 
@@ -219,8 +221,7 @@ func TestUnits(t *testing.T) {
 				t.Errorf("%s: %q", name, line)
 			}
 		}
-		timer := strings.TrimSuffix(name, ".service") + ".timer"
-		if _, err := os.Stat("../systemd/" + timer); err != nil && !strings.Contains(string(make)+string(scripts), name) {
+		if !strings.Contains(string(make)+string(scripts), name) {
 			t.Errorf("nothing starts %s", name)
 		}
 	}

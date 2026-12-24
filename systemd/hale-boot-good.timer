@@ -1,9 +1,0 @@
-# The login screen has been there for a while: this start went well.
-[Unit]
-Description=Remember that this start went well
-After=graphical.target
-ConditionKernelCommandLine=!rd.live.image
-
-[Timer]
-OnActiveSec=10s
-AccuracySec=2s
