@@ -7,6 +7,7 @@
 #   hale-splash language          the language alone
 #   hale-splash state NAME        start, preparing, updating, firmware, resetting or failed
 #   hale-splash progress NUMBER   0 to 100, for the running state
+#   hale-splash leave             the start is over
 #
 # The language comes from the kernel arguments rd.locale.LANG= and locale.LANG=, then from
 # /etc/locale.conf.
@@ -115,5 +116,19 @@ case ${1-} in
         case ${2-} in '' | *[!0-9]* | ????*) usage ;; esac
         [ $# = 2 ] && [ "$2" -le 100 ] || usage
         tell "progress=$2" ;;
+    leave)
+        [ $# = 1 ] || usage
+        # The picture is gone as soon as plymouthd ends. When a login screen comes next, plymouthd only lets
+        # go of the screen, so that its last picture stays until the login screen draws the first of its own.
+        case $(systemctl show --property=Job --value display-manager.service 2>/dev/null) in
+            '' | 0) exec plymouth quit ;;
+        esac
+        # The driver of the graphics card may still be on its way, and what is on the screen goes when it
+        # comes. Until then there has to be somebody who can draw it again.
+        udevadm settle --timeout=10
+        tell state=done
+        plymouth pause-progress     # the length of this start, a hint for the next one, is noted at the end
+        sleep 0.1                   # it draws 30 times in a second
+        plymouth deactivate && systemctl start --no-block hale-splash-keep.service || plymouth quit ;;
     *) usage ;;
 esac

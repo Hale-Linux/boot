@@ -16,6 +16,7 @@ given = 0;          # Plymouth's own guess of the progress, 0 to 1
 mounted = 0;        # when the real system was reached
 waited = 0;         # seconds spent waiting for a person
 reached = 0;        # how far the ring was closed at least, 0 to 1
+resting = 0;        # the last picture is on the screen
 
 field_open = 0;     # a prompt is on the screen
 field_kind = "";    # name of the text above the dots
@@ -307,6 +308,7 @@ fun DrawField ()
 
 fun Refresh ()
 {
+  if (resting) return;
   now += 1 / frames;
   if (dawn < 1) dawn = Math.Min (1, dawn + 1 / frames / slow);
   if (home == "stop") dawn = 1;
@@ -407,6 +409,8 @@ fun Order (text)            # from hale-splash: "hale:NAME=VALUE"
     if (value < 0) share = -1; else SetPercent (value);
   }
   if (name == "state") {
+    if (value == "done") { Rest (); return; }
+    resting = 0;
     share = -1;
     if (value == "start") { state = ""; if (scene == "work") scene = home; }
     if (value == "preparing" || value == "updating" || value == "firmware" || value == "resetting" || value == "failed") {
@@ -444,13 +448,28 @@ Plymouth.SetRootMountedFunction (fun ()
 });
 Plymouth.SetDisplayHotplugFunction (Layout);
 
-# The last picture stays until the login screen takes over: a closed ring.
-Plymouth.SetQuitFunction (fun ()
+# The last picture stays until the login screen takes over: a closed ring and nothing to read.
+fun Rest ()
 {
   if (mode != "boot") return;
-  if (scene == "field") { scene = home; aside = Slide (0); breaking = Slide (0); DrawField (); }
+  resting = 1;
+  scene = home;
   closed = 1;
   share = 100;
+  dawn = 1;
+  aside = Slide (0);
+  breaking = Slide (0);
   working = Slide (0);
   DrawRing ();
-});
+  title.SetOpacity (0);
+  note.SetOpacity (0);
+  free.SetOpacity (0);
+  label.SetOpacity (0);
+  hint.SetOpacity (0);
+  side.SetOpacity (0);
+  caret.SetOpacity (0);
+  local.i;
+  for (i = 0; i < 4; i++) percent[i].SetOpacity (0);
+  for (i = 0; i < dots; i++) dot[i].SetOpacity (0);
+}
+Plymouth.SetQuitFunction (Rest);

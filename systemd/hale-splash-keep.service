@@ -1,0 +1,10 @@
+# Started by "hale-splash leave", when the boot screen has let go of the screen. The login screen draws
+# within this time; if it does not, the screen turns black as it would have done without this.
+[Unit]
+Description=Keep the last picture of the boot screen until the login screen draws
+After=display-manager.service
+Before=plymouth-poweroff.service plymouth-reboot.service plymouth-halt.service plymouth-kexec.service
+
+[Service]
+ExecStart=/usr/bin/sleep 30
+ExecStopPost=-/usr/bin/plymouth quit --retain-splash

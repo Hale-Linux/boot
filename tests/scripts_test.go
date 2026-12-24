@@ -22,11 +22,17 @@ func pretend(t *testing.T, files map[string]string) system {
 	for name, text := range files {
 		s.write(name, text, 0o644)
 	}
-	for _, name := range []string{"plymouth", "mount", "sync"} {
-		s.write("bin/"+name, "#!/bin/sh\necho \""+name+" $*\" >> \"$HALE_ROOT/calls\"\n", 0o755)
+	for _, name := range []string{"plymouth", "mount", "sync", "udevadm"} {
+		s.write("bin/"+name, "#!/bin/sh\necho \""+name+" $*\" >> \"$HALE_ROOT/calls\"\n[ ! -e \"$HALE_ROOT/no-$1\" ]\n", 0o755)
 	}
 	s.write("bin/mountpoint", "#!/bin/sh\n[ -e \"$HALE_ROOT/separate\" ]\n", 0o755)
-	s.write("bin/systemctl", "#!/bin/sh\ncat \"$HALE_ROOT/restarts\" 2>/dev/null || echo 0\n", 0o755)
+	s.write("bin/systemctl", `#!/bin/sh
+case $* in
+    show*Job*) cat "$HALE_ROOT/job" 2>/dev/null ;;
+    show*) cat "$HALE_ROOT/restarts" 2>/dev/null || echo 0 ;;
+    *) echo "systemctl $*" >> "$HALE_ROOT/calls" ;;
+esac
+`, 0o755)
 	s.write("bin/grub2-editenv", `#!/bin/sh
 case $2 in create) echo '# GRUB Environment Block' > "$1" ;; set) echo "$3" >> "$1" ;; esac
 `, 0o755)
@@ -151,6 +157,24 @@ func TestStateAndProgress(t *testing.T) {
 	}
 }
 
+func TestLeave(t *testing.T) {
+	const done = "udevadm settle --timeout=10\nplymouth display-message --text=hale:state=done\nplymouth pause-progress\nplymouth deactivate\n"
+	for _, c := range []struct{ job, want string }{
+		{"214\n", done + "systemctl start --no-block hale-splash-keep.service\n"},
+		{"\n", "plymouth quit\n"},
+		{"", "plymouth quit\n"},
+	} {
+		s := pretend(t, map[string]string{"proc/cmdline": "\n", "job": c.job})
+		if code := s.run("hale-splash", "leave"); code != 0 || s.read("calls") != c.want {
+			t.Errorf("job %q: %q and exit %d, want %q", c.job, s.read("calls"), code, c.want)
+		}
+	}
+	s := pretend(t, map[string]string{"proc/cmdline": "\n", "job": "214\n", "no-deactivate": ""})
+	if s.run("hale-splash", "leave"); s.read("calls") != done+"plymouth quit\n" {
+		t.Errorf("a boot screen that does not let go is told %q", s.read("calls"))
+	}
+}
+
 func menuFiles() map[string]string {
 	return map[string]string{
 		"usr/share/grub/themes/hale/look.cfg":          "new",
@@ -224,6 +248,7 @@ func TestUnits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	scripts, _ := os.ReadFile("../libexec/hale-splash")
 	units, _ := filepath.Glob("../systemd/*")
 	if len(units) < 6 {
 		t.Fatalf("only %d units", len(units))
@@ -233,7 +258,7 @@ func TestUnits(t *testing.T) {
 		name := filepath.Base(path)
 		for _, line := range strings.Split(string(b), "\n") {
 			key, value, ok := strings.Cut(line, "=")
-			if ok && strings.HasPrefix(key, "Exec") {
+			if ok && strings.HasPrefix(key, "Exec") && value != "" {
 				program := strings.Fields(strings.TrimLeft(value, "-"))[0]
 				if own, ok := strings.CutPrefix(program, "/usr/libexec/hale/"); ok {
 					if i, err := os.Stat("../libexec/" + own); err != nil || i.Mode()&0o111 == 0 {
@@ -245,7 +270,7 @@ func TestUnits(t *testing.T) {
 			}
 		}
 		timer := strings.TrimSuffix(name, ".service") + ".timer"
-		if _, err := os.Stat("../systemd/" + timer); err != nil && !strings.Contains(string(make), name) {
+		if _, err := os.Stat("../systemd/" + timer); err != nil && !strings.Contains(string(make)+string(scripts), name) {
 			t.Errorf("nothing starts %s", name)
 		}
 	}

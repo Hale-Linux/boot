@@ -46,6 +46,11 @@ Programs that work while the boot screen is shown can say so. Nothing happens wh
 | `hale-splash-first.service`  | “Bilgisayarın hazırlanıyor” during the very first start            |
 | `hale-splash-update.service` | “Sistem güncelleniyor” while ostree puts a new version in place    |
 
+At the end `plymouth-quit.service` calls `hale-splash leave`. When `display-manager.service` is about
+to start, plymouthd lets go of the screen without ending, and the last picture, a closed ring, stays
+until the login screen draws. `hale-splash-keep.service` ends plymouthd 30 seconds later, a text login
+at once. The installer on the medium gets the same if its unit has `Alias=display-manager.service`.
+
 The ring stands in the middle of the screen, 121 px wide on a screen of 1080 lines (97 below 880
 lines, 169 from 1330, 241 from 1700). The upper edge of the line is at 47 % of the height plus half
 the ring plus one pixel. A login screen that begins with the same ring continues the picture.
