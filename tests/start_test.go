@@ -1,7 +1,9 @@
 package tests
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,6 +92,55 @@ func TestStartAfterAFailedOne(t *testing.T) {
 			t.Errorf("version %d starts after %v", m.started(), begun-shown)
 		}
 		m.saysNoErrors()
+	})
+}
+
+// Another system and the settings of the computer are started from our menu too. That was no start of ours, so the
+// next menu must not say that it did not finish, and must not come at all where there is nothing to choose.
+func TestStartOfSomethingElse(t *testing.T) {
+	everywhere(t, "else", func(t *testing.T, name string, f firmware) {
+		for _, c := range []struct {
+			name, custom, once string
+			next               screen
+		}{
+			// As the installer writes it, only that there is more time and that this Windows does nothing but switch
+			// the computer on again.
+			{"windows", "set timeout=90\nmenuentry 'Windows' {\n  reboot\n}\n", "", whole},
+			{"settings", "", "menu_show_once_timeout=90", other},
+		} {
+			if c.custom == "" && f == bios {
+				continue // it has no settings that GRUB could open
+			}
+			s := installed(t, languages[f])
+			if c.custom != "" {
+				s.write("boot/grub2/custom.cfg", c.custom, 0o644)
+			} else {
+				do(t, s.root+"/bin/grub2-editenv", s.root+"/boot/grub2/grubenv", "set", c.once)
+			}
+			disk := s.disk()
+			m := start(t, name+"-"+c.name, f, disk)
+			m.reaches("the menu", patience, func() bool { return m.look() == whole })
+			m.tap("end")
+			m.leave("ret")
+			// Without Secure Boot the firmware keeps what it was told on the disk here, and would open its settings again.
+			exec.Command("mdel", "-i", fmt.Sprintf("%s@@%d", disk, 2*mib), "::/NvVars").Run()
+
+			m = start(t, name+"-"+c.name+"-again", f, disk)
+			if c.next == other {
+				m.quiet(2)
+			} else {
+				m.reaches("the menu", patience, func() bool { return m.look() != other })
+				if got := m.look(); got != c.next {
+					t.Errorf("%s: the menu is %q", m.name, got)
+				}
+				m.keep()
+				m.tap("ret")
+				m.runs(2)
+			}
+			if env := remembered(t, disk); !strings.Contains(env, "\nboot_success=0\n") {
+				t.Errorf("%s: this start is not noted: %q", m.name, env)
+			}
+		}
 	})
 }
 
@@ -277,6 +328,28 @@ func TestDamagedSettings(t *testing.T) {
 			})
 		}
 	}
+}
+
+// Nor does it wait when nothing can be noted. GRUB stops for ten seconds after an error in what an entry runs.
+func TestStartWithoutMemory(t *testing.T) {
+	everywhere(t, "memory", func(t *testing.T, name string, f firmware) {
+		for _, c := range []string{"garbage", "read-only"} {
+			// Without a look GRUB writes letters, and those can be read here.
+			s := installed(t, languages[f]).damage("themes/hale/look.cfg", nil)
+			s.write("boot/grub2/custom.cfg", "set timeout=1\n", 0o644)
+			how := "format=raw,if=virtio,file="
+			if c == "garbage" {
+				s.damage("grubenv", garbage)
+			} else {
+				how = "readonly=on," + how
+			}
+			m := start(t, name+"-"+c, f, "-drive", how+s.disk())
+			m.runs(2)
+			if strings.Contains(m.said(), "Press any key") {
+				t.Errorf("%s: it waits:\n%s", m.name, m.said())
+			}
+		}
+	})
 }
 
 // A menu that cannot be drawn must not hold the computer either.

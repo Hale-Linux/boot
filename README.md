@@ -87,7 +87,8 @@ bootupd writes `/boot/grub2/grub.cfg` once, during the installation, and never a
 and `grub/30_uefi-firmware.cfg` go in there, so they only hold what never has to change: they read
 `/boot/grub2/hale.cfg`, and when that is missing or damaged, the computer starts without a menu.
 Everything else is in `grub/hale.cfg`. It is one single statement, because GRUB runs a statement as a
-whole or not at all.
+whole or not at all, and after it the function that every version of the system begins with. In a menu that
+function notes that a start of ours has begun: another system chosen there is no failed start of Hale.
 
 ostree calls the versions "Hale 0.1 (ostree:0)" and "(ostree:1)". The menu shows copies of its entries
 with other titles, "Hale 0.1 · 24 Aralık" and "Önceki sürüm · 23 Aralık", from `/boot/grub2/hale/entries`.

@@ -54,6 +54,7 @@ type machine struct {
 	conn   net.Conn
 	lines  *bufio.Reader
 	on     time.Time
+	off    chan struct{} // closed when the computer is off
 	pixels image.Image
 }
 
@@ -62,7 +63,7 @@ var slots = make(chan struct{}, 6)
 func start(t *testing.T, name string, f firmware, disk ...string) *machine {
 	t.Helper()
 	slots <- struct{}{}
-	m := &machine{t: t, name: name, work: t.TempDir()}
+	m := &machine{t: t, name: name, work: t.TempDir(), off: make(chan struct{})}
 	args := append(f.arguments(t, m.work), "-accel", "tcg,thread=multi", "-m", "768", "-display", "none", "-no-reboot", "-nodefaults",
 		"-device", "VGA,vgamem_mb=64",
 		"-serial", "file:"+m.work+"/serial", "-qmp", "unix:"+m.work+"/qmp,server=on,wait=off")
@@ -76,7 +77,8 @@ func start(t *testing.T, name string, f firmware, disk ...string) *machine {
 		t.Fatal(err)
 	}
 	m.on = time.Now()
-	t.Cleanup(func() { p.Process.Kill(); p.Wait(); <-slots })
+	go func() { p.Wait(); close(m.off) }()
+	t.Cleanup(func() { p.Process.Kill(); <-m.off; <-slots })
 	for range 100 {
 		if c, err := net.Dial("unix", m.work+"/qmp"); err == nil {
 			m.conn, m.lines = c, bufio.NewReader(c)
@@ -91,14 +93,18 @@ func start(t *testing.T, name string, f firmware, disk ...string) *machine {
 	return m
 }
 
-func (m *machine) ask(command string, arguments any) {
-	m.t.Helper()
+func (m *machine) send(command string, arguments any) {
 	q := map[string]any{"execute": command}
 	if arguments != nil {
 		q["arguments"] = arguments
 	}
 	b, _ := json.Marshal(q)
 	m.conn.Write(append(b, '\n')) // when that is not possible, there is no answer either
+}
+
+func (m *machine) ask(command string, arguments any) {
+	m.t.Helper()
+	m.send(command, arguments)
 	for {
 		line, err := m.lines.ReadBytes('\n')
 		if err != nil {
@@ -120,9 +126,22 @@ func (m *machine) ask(command string, arguments any) {
 	}
 }
 
-func (m *machine) press(key string, down bool) {
-	m.ask("input-send-event", map[string]any{"events": []any{map[string]any{"type": "key",
-		"data": map[string]any{"down": down, "key": map[string]any{"type": "qcode", "data": key}}}}})
+func stroke(key string, down bool) any {
+	return map[string]any{"events": []any{map[string]any{"type": "key",
+		"data": map[string]any{"down": down, "key": map[string]any{"type": "qcode", "data": key}}}}}
+}
+
+func (m *machine) press(key string, down bool) { m.ask("input-send-event", stroke(key, down)) }
+
+// leave presses a key that switches the computer off, and waits until it is.
+func (m *machine) leave(key string) {
+	m.t.Helper()
+	m.send("input-send-event", stroke(key, true))
+	select {
+	case <-m.off:
+	case <-time.After(patience):
+		m.t.Fatalf("%s: the computer stays on. It says:\n%s", m.name, m.said())
+	}
 }
 
 func (m *machine) tap(key string) {

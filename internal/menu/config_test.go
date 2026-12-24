@@ -119,7 +119,7 @@ func steps(t *testing.T, text string) (out []step, open []int) {
 // its own and loads no others with Secure Boot; without UEFI they are modules on the disk. GRUB takes a
 // command that it does not have for true, so "if" would go the wrong way without a sound.
 var commands = map[string]string{
-	"[": "", "export": "", "insmod": "", "loadfont": "", "menuentry": "", "normal": "", "save_env": "",
+	"[": "", "export": "", "function": "", "insmod": "", "loadfont": "", "menuentry": "", "normal": "", "save_env": "",
 	"set": "", "sleep": "", "source": "", "terminal_output": "", "unset": "",
 	"fwsetup": "efi", "keystatus": "pc",
 }
@@ -157,17 +157,19 @@ func TestCommandsAreThereOnThisComputer(t *testing.T) {
 }
 
 // GRUB runs a statement as a whole or not at all. With a single one, no part of the file can work alone, and
-// what is set at its end proves that its beginning was there too.
+// what is set at its end proves that its beginning was there too. Only a function cannot stand inside of it.
 func TestSettingsAreOneStatement(t *testing.T) {
 	text := configs(t)["hale.cfg"]
 	all, open := steps(t, text)
 	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
-	begun := false
-	for i, n := range open {
-		begun = begun || n > 0
-		if begun && n == 0 && i != len(open)-1 {
-			t.Errorf("line %d ends the statement: %q", i+1, lines[i])
+	var statements []string
+	for i, before := 0, 0; i < len(open); before, i = open[i], i+1 {
+		if before == 0 && lines[i] != "" && !strings.HasPrefix(lines[i], "#") {
+			statements = append(statements, lines[i])
 		}
+	}
+	if want := []string{`if [ "${hale_step}" = "start" ]; then`, "function load_video {"}; !slices.Equal(statements, want) {
+		t.Errorf("the statements begin with %q", statements)
 	}
 	if !strings.Contains(text, "\nif [ \"${hale_step}\" = \"start\" ]; then\n  set hale_begun=start\n") {
 		t.Error("it does not begin with hale_begun")
@@ -175,7 +177,7 @@ func TestSettingsAreOneStatement(t *testing.T) {
 	if !strings.Contains(text, "\n  set hale_done=\"${hale_begun}\"\nelif ") || strings.Count(text, "hale_done=") != 1 {
 		t.Error("the first part does not end with hale_done")
 	}
-	harmless := []string{"[", "export", "keystatus", "save_env", "set", "sleep", "source", "unset"}
+	harmless := []string{"[", "export", "function", "insmod", "keystatus", "save_env", "set", "sleep", "source", "unset"}
 	for _, s := range all {
 		if !slices.Contains(harmless, s.words[0]) {
 			t.Errorf("%q could run alone when the beginning is lost", s.words)
