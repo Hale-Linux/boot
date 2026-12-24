@@ -64,7 +64,7 @@ var Splash = []Text{
 var Menu = []Text{
 	{"choose", State, "What should start?", "Hangisi açılsın?"},
 	{"failed", State, "The last start did not finish", "Son açılış yarım kaldı"},
-	{"failed-note", Note, "If it happens again, choose the older version below", "Yine olursa alttaki eski sürümü seç"},
+	{"failed-note", Note, "If it happens again, choose the previous version below", "Yine olursa aşağıdan önceki sürümü seç"},
 	{"keys", Note, "Choose with the arrow keys, press Enter", "Ok tuşlarıyla seç, Enter’a bas"},
 }
 

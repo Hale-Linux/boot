@@ -1,8 +1,10 @@
 #!/usr/bin/sh
 # Keeps the boot menu in step with the system. GRUB cannot read /usr, so everything the menu needs lies
-# in /boot/grub2: hale.cfg, which decides whether there is a menu, the looks, and the language.
+# in /boot/grub2: hale.cfg, which decides whether there is a menu, the looks, the language, and the
+# versions of the system under names people know.
 #
 #   hale-boot-menu good                    this start went well: the next one shows no menu
+#   hale-boot-menu titles                  the names of the versions alone, when ostree has changed them
 #   hale-boot-menu prepare DIR LANGUAGE    all but the last start, for a system that is being
 #                                          installed; DIR is its /boot/grub2
 set -eu
@@ -55,12 +57,82 @@ prepare() {     # DIR LANGUAGE
         cp "$share/hale.cfg" "$1/hale.cfg.new"
         replace "$1/hale.cfg.new" "$1/hale.cfg"
     fi
+    titles "$1" "$2"
 }
+
+# ostree calls the versions “Hale 0.1 (ostree:0)” and writes its entries anew with every change. They are
+# not touched. Copies with better titles lie in hale/entries, and hale.cfg shows them only while each is
+# exactly as old as the one it was made from. When something is not known, there are no copies.
+titles() {      # DIR LANGUAGE
+    theirs=$1/../loader/entries
+    ages=$(ages "$1/../loader" 2>/dev/null) || return 0
+    new=$(mktemp -d)
+    trap 'rm -rf "$new"' EXIT
+    mkdir "$new/entries"
+    newest=
+    for entry in $(ls -rv "$theirs"); do    # in the order of GRUB
+        case $entry in *.conf) ;; *) continue ;; esac
+        if ! version "$1/../.." "$theirs/$entry"; then rm -rf "$1/hale"; return; fi
+        if [ -z "$newest" ]; then newest=$made
+        elif [ "$made" -gt "$newest" ]; then name=newer     # somebody went back a version
+        else name=previous; fi
+        case $2:$name in
+            tr:previous) name="Önceki sürüm" ;;
+            tr:newer) name="Daha yeni sürüm" ;;
+            en:previous) name="Previous version" ;;
+            en:newer) name="Newer version" ;;
+        esac
+        title="title $name · $(day "$made" "$2")"
+        while IFS= read -r line || [ -n "$line" ]; do
+            case $line in "title "*) line=$title ;; esac
+            printf '%s\n' "$line"
+        done < "$theirs/$entry" > "$new/entries/$entry"
+        touch -r "$theirs/$entry" "$new/entries/$entry"
+    done
+    touch -r "$theirs" "$new/entries"
+    [ "$(ages "$new")" = "$ages" ] || return 0      # ostree was at work in the meantime
+    if ! diff -rq "$new" "$1/hale" >/dev/null 2>&1 || [ "$(ages "$1/hale")" != "$ages" ]; then
+        rm -rf "$1/hale.new"
+        cp -r --preserve=timestamps "$new" "$1/hale.new"
+        replace "$1/hale.new" "$1/hale"
+    fi
+}
+
+ages() { (cd "$1" && stat -c '%n %Y' entries entries/*); }
+
+# What an entry starts: the name of the system and when this version was made.
+version() {     # ROOT ENTRY
+    place=$(sed -n 's/^options .*ostree=\(\/ostree\/[^ ]*\).*/\1/p' "$2")
+    [ -n "$place" ] && place=$(readlink -e "$1$place") || return 1
+    commit=${place##*/}
+    made=$(ostree --repo="$1/ostree/repo" show "${commit%.*}" 2>/dev/null | sed -n 's/^Date: *//p')
+    [ -n "$made" ] && made=$(date -d "$made" +%s) || return 1
+    [ "$made" -gt 86400 ] || return 1       # an image that hides when it was made says 1970
+    name=$(sed -n 's/^PRETTY_NAME=["'\'']\{0,1\}\([^"'\'']*\).*/\1/p' "$place/usr/lib/os-release")
+    [ -n "$name" ]
+}
+
+# 24 Aralık, and the year when it is not this one.
+day() {         # SECONDS LANGUAGE
+    set -- "$2" $(date -d "@$1" '+%-d %-m %Y')
+    case $1 in
+        tr) month=$(pick "$3" Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık) ;;
+        en) month=$(pick "$3" January February March April May June July August September October November December) ;;
+    esac
+    if [ "$4" = "$(date +%Y)" ]; then echo "$2 $month"; else echo "$2 $month $4"; fi
+}
+
+pick() { shift "$1"; echo "$1"; }
 
 case ${1-} in
     prepare)
         [ $# = 3 ] && [ -d "$2" ] || usage
         prepare "$2" "$(language "$3")" ;;
+    titles)
+        [ $# = 1 ] || usage
+        [ -d "$root/boot/grub2" ] || exit 0
+        writable
+        titles "$root/boot/grub2" "$(language)" ;;
     good)
         [ $# = 1 ] || usage
         mkdir -p "$root/var/lib/hale/boot"
