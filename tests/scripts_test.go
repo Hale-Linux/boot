@@ -112,9 +112,22 @@ func TestGreet(t *testing.T) {
 
 func TestLanguageOfTheSystem(t *testing.T) {
 	for locale, want := range map[string]string{"LANG=tr_TR.UTF-8": "lang=tr", "LC_TIME=tr_TR.UTF-8\nLANG=\"en_GB.UTF-8\"\n": "lang=en", "LANG=tr\n": "lang=tr", "": ""} {
-		s := pretend(t, map[string]string{"proc/cmdline": "rd.locale.LANG=de_DE.UTF-8 quiet\n", "etc/locale.conf": locale})
+		s := pretend(t, map[string]string{"proc/cmdline": "rd.locale.LANG=de_DE.UTF-8 quiet\n", "etc/locale.conf": locale, "var/lib/hale/boot/started": ""})
 		if s.run("hale-splash", "language"); s.told() != want {
 			t.Errorf("%q: %q, want %q", locale, s.told(), want)
+		}
+	}
+}
+
+// On the first start the settings are still those of the image: "This happens only once" came in English.
+func TestLanguageOfTheFirstStart(t *testing.T) {
+	for arguments, want := range map[string]string{
+		"rd.locale.LANG=tr_TR.UTF-8": "lang=tr state=preparing", "rd.locale.LANG=de_DE.UTF-8": "lang=en state=preparing",
+		"rd.locale.LANG=tr_TR.UTF-8 locale.LANG=en_US.UTF-8": "lang=en state=preparing", "quiet": "lang=en state=preparing",
+	} {
+		s := pretend(t, map[string]string{"proc/cmdline": arguments + "\n", "etc/locale.conf": "LANG=en_US.UTF-8\n"})
+		if code := s.run("hale-splash", "state", "preparing"); code != 0 || s.told() != want {
+			t.Errorf("%s: %q, want %q (exit %d)", arguments, s.told(), want, code)
 		}
 	}
 }

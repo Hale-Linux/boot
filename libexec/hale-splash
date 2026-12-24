@@ -10,7 +10,8 @@
 #   hale-splash leave             the start is over
 #
 # The language comes from the kernel arguments rd.locale.LANG= and locale.LANG=, then from
-# /etc/locale.conf.
+# /etc/locale.conf. On the first start that file is still the one of the image, so there the argument that
+# the installer has left counts more.
 set -u
 root=${HALE_ROOT-}      # tests use another one
 read -r arguments 2>/dev/null < "$root/proc/cmdline" || arguments=
@@ -36,6 +37,9 @@ setting() {
     [ -n "$value" ]
 }
 
+# Whether this computer has never been started to the end.
+first() { [ ! -e "$root/var/lib/hale/boot/started" ]; }
+
 tell() { plymouth display-message --text="hale:$1"; }
 
 # The file in the initramfs is the same on every computer, so it says nothing about this one. Without an
@@ -44,7 +48,7 @@ language() {
     if [ -e "$root/etc/initrd-release" ]; then
         argument rd.locale.LANG || argument locale.LANG || argument rd.vconsole.keymap || argument vconsole.keymap || return 0
     else
-        argument locale.LANG || setting /etc/locale.conf LANG || return 0
+        argument locale.LANG || { first && argument rd.locale.LANG; } || setting /etc/locale.conf LANG || return 0
     fi
     case $value in
         tr*) said=tr ;;
