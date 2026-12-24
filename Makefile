@@ -7,7 +7,7 @@ units   := $(usr)/lib/systemd/system
 MKFONT  ?= $(or $(shell command -v grub2-mkfont),$(shell command -v grub-mkfont))
 MONO    ?= /usr/share/fonts/jetbrains-mono-fonts/JetBrainsMono-Regular.otf
 
-.PHONY: build check fonts install clean
+.PHONY: build check starts fonts install clean
 
 build:
 	$(GO) build -trimpath -o build/hale-boot ./cmd/hale-boot
@@ -17,6 +17,13 @@ check:
 	@test -z "$$(gofmt -l cmd internal tests)" || { gofmt -l cmd internal tests; echo "run gofmt"; exit 1; }
 	$(GO) vet ./...
 	$(GO) test ./...
+
+# Starts computers in an emulator (BIOS, UEFI, Secure Boot) and looks at what the boot menu does. TREE is an
+# unpacked Fedora, EFI_MODULES its folder x86_64-efi from grub2-efi-x64-modules, ONLY picks tests by name.
+# Pictures go to build/starts; HALE_SCREEN=1920x1080 in the environment makes them larger.
+starts: build
+	HALE_TREE=$(TREE) HALE_EFI_MODULES=$(EFI_MODULES) HALE_PICTURES=$(CURDIR)/build/starts \
+	  $(GO) test ./tests -count=1 -timeout 30m -v -run '$(or $(ONLY),Start|Escape|Damaged|First|Titles|Medium)'
 
 # The fonts of the boot menu, kept in the repository. MONO is JetBrains Mono.
 fonts:
