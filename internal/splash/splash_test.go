@@ -3,14 +3,16 @@ package splash
 import (
 	"bytes"
 	"image/png"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/Hale-Linux/boot/internal/words"
-	"github.com/Hale-Linux/brand"
 )
 
 var once = sync.OnceValues(Files)
@@ -155,13 +157,38 @@ func TestThemeIsSmall(t *testing.T) {
 	}
 }
 
-// The colours come from vendor/, which can be older than the brand itself.
-func TestTokensAreUpToDate(t *testing.T) {
-	now, err := os.ReadFile("../../../brand/tokens.json")
-	if err != nil {
-		t.Skip("the brand repository is not here")
+// The colours, the ring and the sky come from vendor/, which can be older than the brand itself. Go looks at the
+// list of modules there and never at the files.
+func TestCopyOfTheBrandIsUpToDate(t *testing.T) {
+	const here, there = "../../vendor/github.com/Hale-Linux/brand", "../../../brand"
+	if _, err := os.Stat(there + "/go.mod"); err != nil {
+		t.Skip("the brand repository is not next to this one, so its copy was not compared")
 	}
-	if !bytes.Equal(now, brand.Raw()) {
-		t.Error("vendor/ holds old tokens: run go mod vendor")
+	old := func(name string) { t.Errorf("vendor/ is older than ../brand/%s: run go mod vendor", name) }
+	err := filepath.WalkDir(here, func(path string, e fs.DirEntry, err error) error {
+		name, _ := filepath.Rel(here, path)
+		if err != nil {
+			return err
+		}
+		if e.IsDir() { // a file that is new there is missing here
+			mine, _ := filepath.Glob(path + "/*.go")
+			theirs, _ := filepath.Glob(filepath.Join(there, name, "*.go"))
+			theirs = slices.DeleteFunc(theirs, func(f string) bool { return strings.HasSuffix(f, "_test.go") })
+			if len(mine) > 0 && len(mine) != len(theirs) {
+				old(name)
+			}
+			return nil
+		}
+		if e.Name() == "Makefile" || e.Name() == "README.md" || e.Name() == ".gitignore" { // not part of the program
+			return nil
+		}
+		mine, err := os.ReadFile(path)
+		if theirs, none := os.ReadFile(filepath.Join(there, name)); none != nil || !bytes.Equal(mine, theirs) {
+			old(name)
+		}
+		return err
+	})
+	if err != nil {
+		t.Error(err)
 	}
 }

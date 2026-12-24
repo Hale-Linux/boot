@@ -34,6 +34,7 @@ type Scene struct {
 	W, H int
 	Mood Mood
 	Ring bool // without: the plain sky, for screens that draw their own ring
+	Look Look // another picture instead of the sky of the desktop
 }
 
 // view is the position of a scene: the ring in pixels, and pixels per unit.
@@ -85,6 +86,9 @@ func (s Scene) PaintDeep() *image.RGBA64 {
 
 // colors returns the function that gives the colour of every point, 0 to 255.
 func (s Scene) colors() func(x, y float64) [3]float64 {
+	if s.Look != "" {
+		return s.look()
+	}
 	if s.Mood == Day {
 		return s.day(s.view())
 	}

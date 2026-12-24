@@ -39,3 +39,6 @@ func step(a, b, x float64) float64 {
 }
 
 func mix(a, b, t float64) float64 { return a + (b-a)*t }
+
+// Noise is n layers of smooth noise, each finer and weaker than the one before, from 0 to 1.
+func Noise(x, y float64, n int) float64 { return fbm(x, y, n) }

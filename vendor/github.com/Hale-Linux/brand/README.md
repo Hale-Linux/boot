@@ -16,10 +16,13 @@ else here is made from it by one Go program, `hale-brand`.
 | `hale/tokens.json`                           | the tokens                                                  |
 | `hale/logo/`                                 | mark, wordmark and both together as SVG; night, day, one colour |
 | `hale/sky/{night,day}.png`                   | the sky without the ring, for screens that draw their own   |
+| `hale/avatars/`                              | 16 pictures a person can choose for themselves, 512x512, and `index.json` with their order and names |
 | `icons/hicolor/…/hale.*`, `pixmaps/`         | the logo under the names desktops look for (`LOGO=hale`)    |
 | `icons/Hale`, `icons/Hale-dark`              | icon themes for day and night, on top of Breeze             |
+| `icons/Hale-line`, `icons/Hale-line-dark`    | the same with lines for the programs of others as well      |
 | `sounds/Hale`                                | sound theme                                                 |
 | `wallpapers/Hale`, `wallpapers/HaleSky`      | wallpapers with a day and a night version; the second without the ring |
+| `wallpapers/Hale{Eclipse,Sea,Ridges,Trails,Frost}` | five more pictures to choose from, each by night and by day |
 | `fonts/schibsted-grotesk`                    | the font of the headings                                    |
 
 Go programs can import `brand` (tokens, contrast), `brand/ring` (the ring in all its states),
@@ -75,6 +78,15 @@ marks the one part that explains the icon, and folders. Weak lines are the unuse
 or the thing that is switched off. A failure is the broken ring, a question the open one. The
 drawings are in `internal/icons/*.txt`, one line each; `sheets/` shows them all.
 
+Programs of other people keep the icon their makers gave them: `Hale` and `Hale-dark` have none for
+them, so the one of the program or of Breeze is shown. They draw places, files, devices, actions,
+states, settings, the parts of the desktop and Hale's own programs. Whoever wants lines everywhere
+chooses `Hale-line` or `Hale-line-dark`; these add the programs of others (`[Lines]` in `names.txt`)
+to all that the normal ones hold. They cannot inherit it: for `edit-copy-symbolic` KDE would take the
+file of that name from Breeze before it tries `edit-copy` in `Hale`. KDE also tries shorter names inside a theme
+before it asks the next one, so `preferences-system` would answer for `preferences-system-time`; the
+tests see to it that neither pair hides an icon this way and that each program has an icon somewhere.
+
 ## Sounds
 
 One small bell, struck softly: once for news, twice and left open for a question, twice and coming
@@ -86,3 +98,7 @@ levels are matched: 7 dB below KDE's own sounds, the volume step far below that.
 Things move only to show a change: a sheet rises from the line (220 ms), the ring closes while a key
 is held (2 s), the heavy part travels while work is going on (3.6 s per turn). Nothing moves at rest,
 and nothing moves when the system asks for reduced motion.
+
+## Licence
+
+GPL-3.0-or-later, see `LICENSE`. The artwork (logo, icons, wallpapers, sounds) is under CC BY-SA 4.0, see `LICENSE-ARTWORK`; the fonts keep their own licence.
