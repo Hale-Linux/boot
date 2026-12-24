@@ -1,0 +1,14 @@
+[Unit]
+Description=Remember that this start went well and keep the boot menu up to date
+ConditionKernelCommandLine=!rd.live.image
+RequiresMountsFor=/boot /var/lib/hale
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/systemctl is-active --quiet display-manager.service
+ExecStart=/usr/libexec/hale/hale-boot-menu good
+PrivateMounts=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes

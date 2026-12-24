@@ -1,0 +1,57 @@
+#!/usr/bin/sh
+# Keeps the boot menu in step with the system. GRUB cannot read /usr, so the look and the language of
+# the menu are kept in /boot.
+#
+#   hale-boot-menu good                    this start went well: the next one shows no menu
+#   hale-boot-menu prepare DIR LANGUAGE    look and language alone, for a system that is being
+#                                          installed; DIR is its /boot/grub2
+set -eu
+root=${HALE_ROOT-}      # tests use another one
+look=$root/usr/share/grub/themes/hale
+
+usage() {
+    sed -n '/^#   hale-boot-menu/s/^#   //p' "$0" >&2
+    exit 64
+}
+
+# prepare DIR LANGUAGE
+prepare() {
+    if ! diff -rq "$look" "$1/themes/hale" >/dev/null 2>&1; then
+        # A start in between must never find half of it.
+        rm -rf "$1/themes/hale.new" "$1/themes/hale.old"
+        mkdir -p "$1/themes"
+        cp -r "$look" "$1/themes/hale.new"
+        sync -f "$1/themes/hale.new"
+        if [ -e "$1/themes/hale" ]; then mv "$1/themes/hale" "$1/themes/hale.old"; fi
+        mv "$1/themes/hale.new" "$1/themes/hale"
+        rm -rf "$1/themes/hale.old"
+    fi
+    if [ ! -s "$1/grubenv" ]; then grub2-editenv "$1/grubenv" create; fi
+    case $2 in
+        tr | tr[_.@]*) grub2-editenv "$1/grubenv" set hale_lang=tr ;;
+        *) grub2-editenv "$1/grubenv" set hale_lang=en ;;
+    esac
+}
+
+case ${1-} in
+    prepare)
+        [ $# = 3 ] && [ -d "$2" ] || usage
+        prepare "$2" "$3" ;;
+    good)
+        [ $# = 1 ] || usage
+        mkdir -p "$root/var/lib/hale/boot"
+        : > "$root/var/lib/hale/boot/started"
+        # Another boot loader, or a login screen that had to be started again: nothing to praise.
+        [ -d "$root/boot/grub2" ] || exit 0
+        restarts=$(systemctl show --property=NRestarts --value display-manager.service)
+        [ "${restarts:-0}" = 0 ] || exit 0
+        # /boot is read-only. The unit has mounts of its own, so this stays between us.
+        if mountpoint -q "$root/boot"; then mount -o remount,rw "$root/boot"; fi
+        language=
+        if [ -r "$root/etc/locale.conf" ]; then
+            language=$(sed -n 's/^LANG=["'\'']\{0,1\}\([^"'\'']*\).*/\1/p' "$root/etc/locale.conf" | tail -n 1)
+        fi
+        prepare "$root/boot/grub2" "$language"
+        grub2-editenv "$root/boot/grub2/grubenv" set boot_success=1 ;;
+    *) usage ;;
+esac
