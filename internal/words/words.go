@@ -71,7 +71,7 @@ var Menu = []Text{
 // Medium lists the entries in the menu of the installation medium. The key is the class of the entry.
 var Medium = []Text{
 	{"install", State, "Install Hale", "Hale’yi kur"},
-	{"safe", State, "Install in safe mode", "Kurulumu sorunsuz kipte aç"},
+	{"safe", State, "Install in safe mode", "Güvenli kipte kur"},
 	{"firmware", State, "Firmware settings", "Bilgisayarın ayarları"},
 }
 
