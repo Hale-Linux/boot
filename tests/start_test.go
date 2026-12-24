@@ -143,29 +143,30 @@ func TestEscape(t *testing.T) {
 // The first computers have all of the settings in grub.cfg, where nobody can correct them. They go on
 // starting with everything hale-boot-menu brings them now.
 func TestFirstComputers(t *testing.T) {
-	tree(t)
-	for _, f := range []firmware{bios, uefi} {
-		first := func(t *testing.T) system {
-			t.Parallel()
-			s := installed(t, languages[f])
-			s.grubcfg("testdata/first-05_hale.cfg", "testdata/first-30_uefi-firmware.cfg")
-			return s
-		}
-		t.Run("normal/"+string(f), func(t *testing.T) {
-			m := start(t, "first-normal-"+string(f), f, first(t).disk())
-			if f == bios {
+	first := func(t *testing.T, f firmware) system {
+		s := installed(t, languages[f])
+		s.grubcfg("testdata/first-05_hale.cfg", "testdata/first-30_uefi-firmware.cfg")
+		return s
+	}
+	t.Run("normal", func(t *testing.T) {
+		everywhere(t, "first-normal", func(t *testing.T, name string, f firmware) {
+			m := start(t, name, f, first(t, f).disk())
+			if f != secure {
 				m.quiet(2)
 				return
 			}
-			m.reaches("the menu", patience, func() bool { return m.look() == whole }) // the fault of the first one
+			// GRUB loads no modules here, so it has no keystatus, and the first grub.cfg did not know that.
+			m.reaches("the menu", patience, func() bool { return m.look() == whole })
 			m.runs(2)
 		})
-		t.Run("failed/"+string(f), func(t *testing.T) {
-			m := start(t, "first-failed-"+string(f), f, first(t).failed().disk())
+	})
+	t.Run("failed", func(t *testing.T) {
+		everywhere(t, "first-failed", func(t *testing.T, name string, f firmware) {
+			m := start(t, name, f, first(t, f).failed().disk())
 			m.reaches("the menu", patience, func() bool { return m.look() == broken })
 			m.runs(2)
 		})
-	}
+	})
 }
 
 // The entries with the better titles are used only while they are as old as those of ostree. Here they
