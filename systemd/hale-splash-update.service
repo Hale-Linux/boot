@@ -1,0 +1,14 @@
+# A new version of the system is put in place while the computer goes off. This unit is started with
+# the one that does it and stopped right before, which is the moment to ask for patience.
+[Unit]
+Description=Say on the boot screen that the system is being updated
+DefaultDependencies=no
+After=ostree-finalize-staged.service
+Before=basic.target final.target
+Conflicts=final.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=-/usr/libexec/hale/hale-splash state updating

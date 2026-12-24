@@ -1,0 +1,15 @@
+# The first start of a new system takes longer, and it is good to know why.
+[Unit]
+Description=Say on the boot screen that the computer is being prepared
+DefaultDependencies=no
+After=plymouth-start.service hale-splash.service local-fs.target
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=/run/plymouth/pid
+ConditionPathExists=!/etc/initrd-release
+ConditionPathExists=!/var/lib/hale/boot/started
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/hale/hale-splash state preparing

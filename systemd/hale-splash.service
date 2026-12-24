@@ -1,0 +1,13 @@
+# The boot screen begins before the disk is open. Now the settings of the system can be read.
+[Unit]
+Description=Tell the boot screen the language of the system
+DefaultDependencies=no
+After=plymouth-start.service local-fs.target
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=/run/plymouth/pid
+ConditionPathExists=!/etc/initrd-release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/hale/hale-splash language

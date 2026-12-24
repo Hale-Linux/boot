@@ -1,0 +1,107 @@
+#!/usr/bin/sh
+# Tells the boot screen what it cannot know: the language of the system, the keyboard layout in use
+# and what the computer is doing. It also runs before the real system is there, so it uses nothing
+# but the shell and plymouth.
+#
+#   hale-splash greet             the language and the keyboard layout
+#   hale-splash language          the language alone
+#   hale-splash state NAME        start, preparing, updating, firmware or resetting
+#   hale-splash progress NUMBER   0 to 100, for the running state
+#
+# The language comes from the kernel arguments rd.locale.LANG= and locale.LANG=, then from
+# /etc/locale.conf.
+set -u
+root=${HALE_ROOT-}      # tests use another one
+read -r arguments 2>/dev/null < "$root/proc/cmdline" || arguments=
+
+# The value of a kernel argument. The last one counts, as it does for the kernel.
+argument() {
+    value=
+    for word in $arguments; do
+        case $word in "$1="*) value=${word#*=} ;; esac
+    done
+    value=${value#\"}; value=${value%\"}
+    [ -n "$value" ]
+}
+
+# The value of KEY= in a file.
+setting() {
+    value=
+    [ -r "$root$1" ] || return 1
+    while IFS='=' read -r key rest || [ -n "$key" ]; do
+        [ "$key" = "$2" ] && value=$rest
+    done < "$root$1"
+    value=${value#[\"\']}; value=${value%[\"\']}
+    [ -n "$value" ]
+}
+
+tell() { plymouth display-message --text="hale:$1"; }
+
+# The file in the initramfs is the same on every computer, so it says nothing about this one.
+language() {
+    if [ -e "$root/etc/initrd-release" ]; then
+        argument rd.locale.LANG || argument locale.LANG || return 0
+    else
+        argument locale.LANG || setting /etc/locale.conf LANG || return 0
+    fi
+    case $value in
+        tr | tr[_.@]*) tell lang=tr ;;
+        *) tell lang=en ;;
+    esac
+}
+
+# Plymouth reads the keys with the layout of the desktop from vconsole.conf, or as English ones. With
+# plymouth.use-legacy-input it gets them from the console, which has a keymap of its own.
+keyboard() {
+    case " $arguments " in
+        *" plymouth.use-legacy-input "*)
+            argument rd.vconsole.keymap || argument vconsole.keymap || setting /etc/vconsole.conf KEYMAP || value=us
+            layout=$value ;;
+        *)
+            setting /etc/vconsole.conf XKBLAYOUT || value=us
+            layout=${value%%,*}
+            setting /etc/vconsole.conf XKBVARIANT && layout=$layout-${value%%,*} ;;
+    esac
+    case $layout in     # names from the old console
+        trq) layout=tr ;;
+        trf) layout=tr-f ;;
+        uk) layout=gb ;;
+        de-*) layout=de ;;
+        fr-*) layout=fr ;;
+        br-abnt2) layout=br ;;
+        pt-latin1) layout=pt ;;
+    esac
+    tell "keys=$layout"
+}
+
+usage() {
+    sed -n '/^#   hale-splash/s/^#   //p' "$0" >&2
+    exit 64
+}
+
+case ${1-} in
+    greet)
+        [ $# = 1 ] || usage
+        language
+        keyboard ;;
+    language)
+        [ $# = 1 ] || usage
+        language ;;
+    state)
+        case ${2-} in start | preparing | updating | firmware | resetting) ;; *) usage ;; esac
+        [ $# = 2 ] || usage
+        # While the computer goes off, the screen may still be on its way.
+        tries=20
+        until plymouth --ping 2>/dev/null; do
+            tries=$((tries - 1))
+            [ $tries -gt 0 ] || exit 0
+            sleep 0.1
+        done
+        language
+        tell "state=$2" ;;
+    progress)
+        case ${2-} in '' | *[!0-9]* | ????*) usage ;; esac
+        [ $# = 2 ] && [ "$2" -le 100 ] || usage
+        tell "progress=$2" ;;
+    *) usage ;;
+esac
