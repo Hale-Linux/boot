@@ -28,7 +28,8 @@ English; they are pictures, because neither fonts nor languages are there so ear
 
 The installer should add the kernel argument `rd.locale.LANG=` with the chosen language. It counts
 before the system is there and not afterwards, so the language can still be changed later. Without
-it the first seconds have no words, and the disk password is asked for in English.
+it the language is guessed from `rd.vconsole.keymap=`, and without both the first seconds have no
+words and the disk password is asked for in English.
 
 ## hale-splash
 

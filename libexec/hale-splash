@@ -37,15 +37,16 @@ setting() {
 
 tell() { plymouth display-message --text="hale:$1"; }
 
-# The file in the initramfs is the same on every computer, so it says nothing about this one.
+# The file in the initramfs is the same on every computer, so it says nothing about this one. Without an
+# argument for the language, the one for the keyboard is a good guess.
 language() {
     if [ -e "$root/etc/initrd-release" ]; then
-        argument rd.locale.LANG || argument locale.LANG || return 0
+        argument rd.locale.LANG || argument locale.LANG || argument rd.vconsole.keymap || argument vconsole.keymap || return 0
     else
         argument locale.LANG || setting /etc/locale.conf LANG || return 0
     fi
     case $value in
-        tr | tr[_.@]*) tell lang=tr ;;
+        tr*) tell lang=tr ;;
         *) tell lang=en ;;
     esac
 }

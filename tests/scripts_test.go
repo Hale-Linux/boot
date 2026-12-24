@@ -81,6 +81,8 @@ func TestGreet(t *testing.T) {
 		{"F keyboard", `rd.locale.LANG="tr_TR.UTF-8" rd.vconsole.keymap=tr-f plymouth.use-legacy-input`, "", "", "lang=tr keys=tr-f"},
 		{"old name", "locale.LANG=de_DE.UTF-8 vconsole.keymap=de-latin1 plymouth.use-legacy-input", "", "", "lang=en keys=de"},
 		{"without the argument Plymouth types English", "rd.vconsole.keymap=tr rd.locale.LANG=tr_TR.UTF-8", "", "KEYMAP=tr\n", "lang=tr keys=us"},
+		{"the keyboard tells the language", "rd.vconsole.keymap=trq plymouth.use-legacy-input", "", "", "lang=tr keys=tr"},
+		{"the language is stronger", "rd.vconsole.keymap=trq rd.locale.LANG=en_US.UTF-8 plymouth.use-legacy-input", "", "", "lang=en keys=tr"},
 		{"layout of the desktop", "", "", "KEYMAP=\"trq\"\nXKBLAYOUT=\"tr,us\"\nXKBVARIANT=\"f,\"", "keys=tr-f"},
 		{"the file in the initramfs is not about this computer", "", "LANG=tr_TR.UTF-8\n", "", "keys=us"},
 		{"the last argument counts", "locale.LANG=en_US.UTF-8 locale.LANG=tr_TR.UTF-8", "", "", "lang=tr keys=us"},
