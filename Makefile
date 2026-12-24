@@ -14,7 +14,7 @@ build:
 	build/hale-boot build build
 
 check:
-	@test -z "$$(gofmt -l cmd internal)" || { gofmt -l cmd internal; echo "run gofmt"; exit 1; }
+	@test -z "$$(gofmt -l cmd internal tests)" || { gofmt -l cmd internal tests; echo "run gofmt"; exit 1; }
 	$(GO) vet ./...
 	$(GO) test ./...
 
