@@ -93,3 +93,7 @@ menu never uses the copies.
 
 Files that are up to date already are not written. For a system that has just been installed, run this in
 the new system once ostree has written its entries: `hale-boot-menu prepare /boot/grub2 tr_TR.UTF-8`.
+
+## Licence
+
+GPL-3.0-or-later, see `LICENSE`.
