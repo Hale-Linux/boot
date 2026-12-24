@@ -43,6 +43,7 @@ var Splash = []Text{
 	{"updating-note", Note, "Leave the computer on until this is done", "Bitene kadar bilgisayarı kapatma"},
 	{"firmware", State, "Updating the firmware", "Aygıt yazılımı güncelleniyor"},
 	{"resetting", State, "Returning to factory settings", "Fabrika ayarlarına dönülüyor"},
+	{"failed", State, "Something went wrong", "Bir sorun çıktı"},
 	{"touch-key", State, "Touch your security key", "Güvenlik anahtarına dokun"},
 
 	{"password", Label, "Disk password", "Disk parolası"},
@@ -81,12 +82,4 @@ var Keyboards = []struct{ Key, Name string }{
 	{"hr", "Hrvatski"}, {"hu", "Magyar"}, {"it", "Italiano"}, {"latam", "Español (América)"}, {"nl", "Nederlands"},
 	{"no", "Norsk"}, {"pl", "Polski"}, {"pt", "Português"}, {"ro", "Română"}, {"rs-latin", "Srpski"},
 	{"se", "Svenska"}, {"si", "Slovenščina"}, {"sk", "Slovenčina"},
-}
-
-// Percent writes a share the way the language does.
-func Percent(lang, number string) string {
-	if lang == "tr" {
-		return "%" + number
-	}
-	return number + "%"
 }

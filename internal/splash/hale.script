@@ -245,7 +245,7 @@ fun DrawTitle ()
     else percent[i].SetOpacity (0);
   }
   Put (note, middle - note.width / 2, y + 27 * f, SlideAt (note.shown));
-  Put (free, middle - free.width / 2, y + 60 * f, SlideAt (free.shown));
+  Put (free, middle - free.width / 2, y + (33 + 27 * SlideAt (note.shown)) * f, SlideAt (free.shown));
 }
 
 fun SetPercent (value)      # builds "42%" or "%42" from pictures of digits
@@ -268,8 +268,8 @@ fun SetPercent (value)      # builds "42%" or "%42" from pictures of digits
 fun DrawField ()
 {
   local.a = 0;
-  local.on = scene == "field";
-  if (on) a = SlideAt (aside);
+  if (scene == "field") a = Math.Clamp ((SlideAt (aside) - 0.85) / 0.15, 0, 1);
+  local.on = a > 0;         # the words wait until the ring has passed
   local.x = field_left + ring + 26 * f;
   local.sent = field_sent >= 0;
 
@@ -313,10 +313,11 @@ fun Refresh ()
     waited += 1 / frames;
     if (field_sent >= 0 && now - field_sent > 8) Leave ();
   }
+  local.failed = scene == "work" && state == "failed";
   local.busy = scene == "field" && field_sent >= 0;
-  if (scene == "work" && share < 0) busy = 1;
+  if (scene == "work" && share < 0 && !failed) busy = 1;
   SlideTo (working, busy, normal);
-  local.b = scene == "field" && field_wrong && field_dots == 0 && field_sent < 0;
+  local.b = failed || (scene == "field" && field_wrong && field_dots == 0 && field_sent < 0);
   SlideTo (breaking, b, normal);
   SlideTo (aside, scene == "field", slow);
 
@@ -404,7 +405,7 @@ fun Order (text)            # from hale-splash: "hale:NAME=VALUE"
   if (name == "state") {
     share = -1;
     if (value == "start") { state = ""; if (scene == "work") scene = home; }
-    if (value == "preparing" || value == "updating" || value == "firmware" || value == "resetting") {
+    if (value == "preparing" || value == "updating" || value == "firmware" || value == "resetting" || value == "failed") {
       state = value;
       if (scene != "field") scene = "work";
     }

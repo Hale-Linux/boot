@@ -5,7 +5,7 @@
 #
 #   hale-splash greet             the language and the keyboard layout
 #   hale-splash language          the language alone
-#   hale-splash state NAME        start, preparing, updating, firmware or resetting
+#   hale-splash state NAME        start, preparing, updating, firmware, resetting or failed
 #   hale-splash progress NUMBER   0 to 100, for the running state
 #
 # The language comes from the kernel arguments rd.locale.LANG= and locale.LANG=, then from
@@ -88,7 +88,7 @@ case ${1-} in
         [ $# = 1 ] || usage
         language ;;
     state)
-        case ${2-} in start | preparing | updating | firmware | resetting) ;; *) usage ;; esac
+        case ${2-} in start | preparing | updating | firmware | resetting | failed) ;; *) usage ;; esac
         [ $# = 2 ] || usage
         # While the computer goes off, the screen may still be on its way.
         tries=20

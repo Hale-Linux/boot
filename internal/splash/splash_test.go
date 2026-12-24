@@ -3,12 +3,14 @@ package splash
 import (
 	"bytes"
 	"image/png"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/Hale-Linux/boot/internal/words"
+	"github.com/Hale-Linux/brand"
 )
 
 var once = sync.OnceValues(Files)
@@ -116,5 +118,16 @@ func TestThemeIsSmall(t *testing.T) {
 	}
 	if sum > 1<<20 {
 		t.Errorf("the theme has %d kB", sum>>10)
+	}
+}
+
+// The colours come from vendor/, which can be older than the brand itself.
+func TestTokensAreUpToDate(t *testing.T) {
+	now, err := os.ReadFile("../../../brand/tokens.json")
+	if err != nil {
+		t.Skip("the brand repository is not here")
+	}
+	if !bytes.Equal(now, brand.Raw()) {
+		t.Error("vendor/ holds old tokens: run go mod vendor")
 	}
 }

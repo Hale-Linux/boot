@@ -15,8 +15,6 @@ English; they are pictures, because neither fonts nor languages are there so ear
     make install DESTDIR=…      copies
     make fonts MONO=…           GRUB's fonts, kept in the repository (needs grub-mkfont)
 
-`tests/look` renders everything with the real programs, see below.
-
 ## What the image needs
 
 - `plymouth-plugin-label`. **Without it plymouthd crashes at the first picture of any theme that uses
@@ -36,8 +34,9 @@ it the first seconds have no words, and the disk password is asked for in Englis
 
 Programs that work while the boot screen is shown can say so. Nothing happens when it is not there.
 
-    hale-splash state updating      also: preparing, firmware, resetting, start (back to normal)
+    hale-splash state updating      also: preparing, firmware, resetting, failed, start (back to normal)
     hale-splash progress 42         for the running state, 0 to 100
+    plymouth display-message --text="Hesabın oluşturuluyor"     any other sentence, below the state
 
 | unit                         | says                                                               |
 |------------------------------|--------------------------------------------------------------------|

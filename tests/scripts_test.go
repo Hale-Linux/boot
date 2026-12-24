@@ -116,6 +116,7 @@ func TestStateAndProgress(t *testing.T) {
 	}{
 		{[]string{"state", "updating"}, "lang=tr state=updating", 0},
 		{[]string{"state", "start"}, "lang=tr state=start", 0},
+		{[]string{"state", "failed"}, "lang=tr state=failed", 0},
 		{[]string{"state", "dancing"}, "", 64},
 		{[]string{"progress", "42"}, "progress=42", 0},
 		{[]string{"progress", "100"}, "progress=100", 0},
