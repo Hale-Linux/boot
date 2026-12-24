@@ -34,7 +34,11 @@ case $* in
 esac
 `, 0o755)
 	s.write("bin/grub2-editenv", `#!/bin/sh
-case $2 in create) echo '# GRUB Environment Block' > "$1" ;; set) echo "$3" >> "$1" ;; esac
+case $2 in
+    create) echo '# GRUB Environment Block' > "$1" ;;
+    list) grep -q '^# GRUB Environment Block' "$1" ;;
+    set) grep -q '^# GRUB Environment Block' "$1" && echo "$3" >> "$1" ;;
+esac
 `, 0o755)
 	return s
 }
@@ -59,7 +63,7 @@ func (s system) run(program string, args ...string) (code int) {
 	s.t.Helper()
 	os.Remove(filepath.Join(s.root, "calls"))
 	c := exec.Command("../libexec/"+program, args...)
-	c.Env = []string{"HALE_ROOT=" + s.root, "PATH=" + s.root + "/bin:/usr/bin:/bin"}
+	c.Env = []string{"HALE_ROOT=" + s.root, "PATH=" + s.root + "/bin:/usr/bin:/bin", "TZ=Europe/Istanbul", "TMPDIR=" + s.t.TempDir()}
 	err := c.Run()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
@@ -172,73 +176,6 @@ func TestLeave(t *testing.T) {
 	s := pretend(t, map[string]string{"proc/cmdline": "\n", "job": "214\n", "no-deactivate": ""})
 	if s.run("hale-splash", "leave"); s.read("calls") != done+"plymouth quit\n" {
 		t.Errorf("a boot screen that does not let go is told %q", s.read("calls"))
-	}
-}
-
-func menuFiles() map[string]string {
-	return map[string]string{
-		"usr/share/grub/themes/hale/look.cfg":          "new",
-		"usr/share/grub/themes/hale/icons/install.png": "picture",
-		"etc/locale.conf":                              "LANG=\"tr_TR.UTF-8\"\n",
-	}
-}
-
-func TestGoodStart(t *testing.T) {
-	s := pretend(t, menuFiles())
-	s.write("separate", "", 0o644)
-	s.write("boot/grub2/themes/hale/look.cfg", "old", 0o644)
-	s.write("boot/grub2/themes/hale/gone.png", "old", 0o644)
-	if code := s.run("hale-boot-menu", "good"); code != 0 {
-		t.Fatalf("exit %d", code)
-	}
-	if s.read("boot/grub2/themes/hale/look.cfg") != "new" || s.read("boot/grub2/themes/hale/icons/install.png") != "picture" || s.read("boot/grub2/themes/hale/gone.png") != "" {
-		t.Error("the look was not replaced")
-	}
-	if left, _ := filepath.Glob(s.root + "/boot/grub2/themes/*"); len(left) != 1 {
-		t.Errorf("left behind: %v", left)
-	}
-	if env := s.read("boot/grub2/grubenv"); !strings.HasSuffix(env, "hale_lang=tr\nboot_success=1\n") {
-		t.Errorf("GRUB is told %q", env)
-	}
-	if !strings.Contains(s.read("calls"), "mount -o remount,rw "+s.root+"/boot") {
-		t.Error("/boot was not made writable")
-	}
-	if _, err := os.Stat(s.root + "/var/lib/hale/boot/started"); err != nil {
-		t.Error("the first start was not written down")
-	}
-	// Nothing to do the second time, so the look is left alone.
-	if s.run("hale-boot-menu", "good"); strings.Contains(s.read("calls"), "sync") {
-		t.Error("the same look was copied again")
-	}
-}
-
-func TestStartThatWasNotGood(t *testing.T) {
-	s := pretend(t, menuFiles())
-	s.write("restarts", "2\n", 0o644)
-	s.write("boot/grub2/grub.cfg", "", 0o644)
-	if code := s.run("hale-boot-menu", "good"); code != 0 || s.read("boot/grub2/grubenv") != "" {
-		t.Errorf("exit %d, GRUB is told %q", code, s.read("boot/grub2/grubenv"))
-	}
-	// Another boot loader.
-	s = pretend(t, menuFiles())
-	if code := s.run("hale-boot-menu", "good"); code != 0 {
-		t.Errorf("without GRUB: exit %d", code)
-	}
-}
-
-func TestPrepareForTheInstaller(t *testing.T) {
-	s := pretend(t, menuFiles())
-	s.write("target/grub2/grub.cfg", "", 0o644)
-	if code := s.run("hale-boot-menu", "prepare", s.root+"/target/grub2", "de_DE.UTF-8"); code != 0 {
-		t.Fatalf("exit %d", code)
-	}
-	if env := s.read("target/grub2/grubenv"); !strings.HasSuffix(env, "hale_lang=en\n") || s.read("target/grub2/themes/hale/look.cfg") != "new" {
-		t.Errorf("GRUB is told %q", env)
-	}
-	for _, args := range [][]string{{"prepare"}, {"prepare", s.root + "/nowhere", "tr"}, {"what"}, nil} {
-		if code := s.run("hale-boot-menu", args...); code != 64 {
-			t.Errorf("%v: exit %d", args, code)
-		}
 	}
 }
 

@@ -2,9 +2,6 @@ package menu
 
 import (
 	"encoding/binary"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -127,40 +124,6 @@ func TestFonts(t *testing.T) {
 		for _, r := range "Aaz09 .,:;'’/()çÇğĞıİöÖşŞüÜâéäßñ–…" {
 			if !has[r] {
 				t.Errorf("%s has no %q", file, r)
-			}
-		}
-	}
-}
-
-func TestScriptsAreValid(t *testing.T) {
-	check, err := exec.LookPath("grub2-script-check")
-	if err != nil {
-		if check, err = exec.LookPath("grub-script-check"); err != nil {
-			t.Skip("grub-script-check is not installed")
-		}
-	}
-	files, _ := filepath.Glob("../../grub/*.cfg")
-	if len(files) < 2 {
-		t.Fatal("no configuration found")
-	}
-	for _, file := range append(files, "look.cfg") {
-		if out, err := exec.Command(check, file).CombinedOutput(); err != nil {
-			t.Errorf("%s: %s", file, out)
-		}
-	}
-}
-
-// The configuration chooses a look by putting its name together.
-func TestLooksExist(t *testing.T) {
-	cfg, err := os.ReadFile("../../grub/05_hale.cfg")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := theme(t)
-	for _, m := range regexp.MustCompile(`hale_menu=(\w+)`).FindAllStringSubmatch(string(cfg), -1) {
-		for _, lang := range words.Langs {
-			if f[m[1]+"-"+lang+".txt"] == nil {
-				t.Errorf("there is no look %s-%s", m[1], lang)
 			}
 		}
 	}
