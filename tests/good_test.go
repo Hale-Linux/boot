@@ -221,6 +221,38 @@ exec "$0.real" "$@"
 	}
 }
 
+// On a slow computer the login screen comes while the new look is still being copied, and somebody switches the computer
+// off right then. The start is noted as soon as the copy is done, and systemd has to wait that long.
+func TestSwitchedOffWhileTheLookIsCopied(t *testing.T) {
+	s := pretend(t, menuFiles())
+	s.write("boot/grub2/grub.cfg", "", 0o644)
+	s.write("journal.hale-greeter", "11 the login screen is shown\n", 0o644)
+	s.write("bin/cp", `#!/bin/sh
+if [ "$1" = -r ] && [ ! -e "$HALE_ROOT/goes-off" ]; then
+    : > "$HALE_ROOT/goes-off"; echo 12 > "$HALE_ROOT/clock"
+    read -r _ _ _ waits _ < "/proc/$PPID/stat"     # who waits for the one that copies
+    kill -TERM "$waits"
+fi
+exec /bin/cp "$@"
+`, 0o755)
+	if code := s.run("hale-boot-menu", "good"); code != 0 {
+		t.Errorf("exit %d", code)
+	}
+	if at, good := s.noted("boot_success=1"); !good || at != 12 {
+		t.Errorf("the start is noted: %v, after %d s", good, at)
+	}
+	if s.read("boot/grub2/hale.cfg") != "new settings" {
+		t.Error("the menu has only some of its files")
+	}
+	unit, err := os.ReadFile("../systemd/hale-boot-good.service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(unit); !strings.Contains(text, "\nKillMode=mixed\n") || strings.Contains(text, "\nTimeout") {
+		t.Errorf("systemd ends the copy, or does not wait for the note as long as for any other service:\n%s", text)
+	}
+}
+
 // A /boot that takes no writing any more must not make every start look like the very first one.
 func TestNoteThatCannotBeWritten(t *testing.T) {
 	s := pretend(t, menuFiles())
