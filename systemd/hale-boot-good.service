@@ -11,9 +11,9 @@ RequiresMountsFor=/boot /var/lib/hale
 # Nothing that comes after waits until this runs.
 Type=simple
 ExecStart=/usr/libexec/hale/hale-boot-menu good
-# When the computer is switched off it asks a last time, and what it is writing gets written.
+# When the computer is switched off it asks a last time, and what it is writing gets written. It has as much time for
+# that as any other service: the disk may be slow.
 KillMode=mixed
-TimeoutStopSec=20s
 PrivateMounts=yes
 PrivateNetwork=yes
 PrivateTmp=yes
