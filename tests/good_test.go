@@ -190,6 +190,37 @@ func TestNoRoomBeforeTheStartIsGood(t *testing.T) {
 	}
 }
 
+// Somebody switches the computer off in the very moment in which the start is being noted. Whoever had stayed for a minute
+// may be gone when that is done, so it must not be asked again.
+func TestSwitchedOffWhileItIsNoted(t *testing.T) {
+	for _, program := range []string{"mountpoint", "mount", "grub2-editenv", "sync"} {
+		for at, sessions := range map[int]string{5: "", 65: "1 1 99999 user greetd\n"} {
+			s := pretend(t, menuFiles())
+			s.write("boot/grub2/grub.cfg", "", 0o644)
+			s.write("separate", "", 0o644)
+			if sessions != "" {
+				s.write("journal.hale-greeter", "", 0o644)
+				s.write("sessions", sessions, 0o644)
+			}
+			s.write("bin/"+program+".real", s.read("bin/"+program), 0o755)
+			s.write("bin/"+program, fmt.Sprintf(`#!/bin/sh
+if [ "$(cat "$HALE_ROOT/clock")" = %d ] && [ ! -e "$HALE_ROOT/goes-off" ]; then
+    : > "$HALE_ROOT/goes-off"; : > "$HALE_ROOT/sessions"
+    kill -TERM $PPID
+fi
+exec "$0.real" "$@"
+`, at), 0o755)
+			code := s.run("hale-boot-menu", "good")
+			if _, off := os.Stat(s.root + "/goes-off"); off != nil || code != 0 || s.clock() != at {
+				t.Errorf("during %s after %d s: exit %d after %d s, switched off: %v", program, at, code, s.clock(), off == nil)
+			}
+			if _, good := s.noted("boot_success=1"); !good {
+				t.Errorf("during %s after %d s: the start is not noted", program, at)
+			}
+		}
+	}
+}
+
 // A /boot that takes no writing any more must not make every start look like the very first one.
 func TestNoteThatCannotBeWritten(t *testing.T) {
 	s := pretend(t, menuFiles())

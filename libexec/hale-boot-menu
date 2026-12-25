@@ -158,16 +158,19 @@ went_well() {
         grep -q '^\(poweroff\|reboot\) requested from client'
 }
 
-# Asks once more, and writes the answer down when it is a good one. A note that cannot be written does not stop
-# the rest.
+# Asks once more, and writes the answer down when it is a good one. Whoever switches the computer off in this very
+# moment brings us here a second time: then it is written anew, and nothing is asked again. A note that cannot be
+# written does not stop the rest.
 ask() {
-    [ -z "$good" ] && went_well || return 0
+    [ -z "$noted" ] || return 0
+    [ -n "$good" ] || went_well || return 0
     good=yes
     if writable && remember "$root/boot/grub2" boot_success=1 && sync -f "$root/boot/grub2/grubenv"; then
         echo "This start went well."
     else
         bad=1
     fi
+    noted=yes
 }
 
 # While the computer sleeps, this does too: it wakes nobody, and that time does not count.
@@ -187,8 +190,8 @@ case ${1-} in
         titles "$root/boot/grub2" "$(language)" ;;
     good)
         [ $# = 1 ] || usage
-        good='' off='' who='' seen='' waited=0 there=0 bad=0
-        [ -d "$root/boot/grub2" ] || good=yes       # another boot loader, which wants to know nothing
+        good='' noted='' off='' who='' seen='' waited=0 there=0 bad=0
+        [ -d "$root/boot/grub2" ] || good=yes noted=yes     # another boot loader, which wants to know nothing
         # The computer is being switched off, maybe seconds after the login screen has come: a last question.
         trap 'off=yes; ask; [ -n "$good" ] || echo "The next start shows the boot menu."; exit $bad' TERM
         rest 5; ask
@@ -201,7 +204,7 @@ case ${1-} in
         [ -d "$root/boot/grub2" ] || exit $bad
         writable
         "$0" prepare "$root/boot/grub2" "$(language)" || bad=1
-        until [ -n "$good" ]; do
+        until [ -n "$noted" ]; do
             if [ -n "$who" ]; then rest $((60 - there))
             elif [ "$waited" -lt 120 ]; then rest 10
             else rest 60; fi
